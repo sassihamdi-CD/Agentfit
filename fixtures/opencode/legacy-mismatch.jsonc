@@ -1,0 +1,36 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Synthetic AgentFit fixture: LEGACY provider shape with deliberate mismatches.
+  // It mirrors the structure of real opencode.json files (provider/npm/options).
+  "model": "ollama/demo-coder:7b-instruct",
+  "compaction": {
+    "keep": { "tokens": 40000 },
+    "buffer": "25%"
+  },
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama (fixture)",
+      "options": {
+        "baseURL": "http://127.0.0.1:11434/v1"
+      },
+      "models": {
+        "demo-coder:7b-instruct": {
+          "name": "Demo Coder (wrong tag on purpose)",
+          "tools": true,
+          "limit": {
+            "context": 32768,
+            "output": 4096
+          }
+        },
+        "demo-small:latest": {
+          "name": "Demo Small",
+          "limit": {
+            "context": 16384,
+            "output": 2048
+          }
+        }
+      }
+    }
+  }
+}

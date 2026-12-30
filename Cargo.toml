@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/agentfit-core", "crates/agentfit"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+authors = ["AgentFit contributors"]
+description = "Local agent configuration doctor for Ollama + OpenCode"
+
+[workspace.dependencies]
+agentfit-core = { path = "crates/agentfit-core", version = "0.1.0" }
+
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+clap = { version = "4", features = ["derive", "wrap_help"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "charset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+strsim = "0.11"
+sysinfo = "0.39"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "net", "io-util", "process"] }
+url = "2"
+
+[profile.release]
+lto = "thin"

@@ -1,0 +1,260 @@
+# AgentFit
+
+**Local Agent Configuration Doctor for Ollama + OpenCode.**
+
+AgentFit diagnoses the common, frustrating failure mode of local coding agents:
+the Ollama server, the model's real context window, the context Ollama actually
+allocates at runtime, and OpenCode's configured limits disagree — and nobody
+notices until sessions truncate, tool calls fail, or requests 404.
+
+It is a small, focused, fully local CLI. It does **not** call external LLMs,
+send telemetry, upload configs, run tools, or change Ollama service settings.
+
+```text
+agentfit doctor                 # human-readable diagnosis
+agentfit doctor --json          # stable machine-readable report
+agentfit test <model>           # harmless synthetic tool-call probe
+agentfit fix --dry-run          # show exact config changes (default)
+agentfit fix --apply            # backup, confirm, then repair OpenCode config
+```
+
+---
+
+## Why context numbers disagree
+
+Three different context numbers exist, and AgentFit keeps them separate:
+
+| Number | Source | Meaning |
+| --- | --- | --- |
+| **Native context** | `POST /api/show` → `model_info.<arch>.context_length` | The model architecture's trained maximum. A hard ceiling. |
+| **Allocated / running context** | `GET /api/ps` → `context_length` (when the server exposes it), or Modelfile `num_ctx` | What Ollama actually allocates for the loaded model. Often much smaller than native. |
+| **OpenCode limit** | `limit.context` / `limit.input` / `limit.output` in `opencode.json(c)` | What OpenCode *assumes*. If larger than the allocation, requests can overflow. |
+
+AgentFit never treats the native window as the running allocation. When the
+running value is not exposed by the installed Ollama version, it says
+**unknown** instead of guessing.
+
+---
+
+## Installation
+
+### From source (this repository)
+
+Requirements: Rust stable ≥ 1.85 (edition 2024), Linux/macOS/Windows.
+
+```bash
+git clone <your-repo-url>/agentfit.git
+cd agentfit
+cargo build --release
+install -m 0755 target/release/agentfit ~/.local/bin/agentfit
+# or: cargo install --path crates/agentfit
+```
+
+### Verify
+
+```bash
+agentfit --version
+agentfit --help
+```
+
+AgentFit works best with a running Ollama (`ollama serve`) and an OpenCode
+configuration under `~/.config/opencode/opencode.json(c)`, but it also runs
+with Ollama stopped — configuration-only checks still execute.
+
+---
+
+## Quick start
+
+```bash
+# 1. Full diagnosis of the current machine/config
+agentfit doctor
+
+# 2. Machine-readable report for scripts/CI
+agentfit doctor --json | jq '.summary, [.findings[].id]'
+
+# 3. Verify a model can actually emit a valid tool call
+agentfit test qwen2.5-coder:7b-instruct
+
+# 4. Review proposed repairs without writing anything
+agentfit fix --dry-run
+
+# 5. Apply after reviewing: prints the plan, asks for "yes",
+#    creates a timestamped backup, validates the result
+agentfit fix --apply
+```
+
+Point AgentFit at a non-default Ollama or config:
+
+```bash
+agentfit doctor --ollama-url http://127.0.0.1:11434
+agentfit doctor --config ./opencode.jsonc
+# Environment fallbacks: AGENTFIT_OLLAMA_URL, OLLAMA_HOST,
+# AGENTFIT_CONFIG, OPENCODE_CONFIG, OPENCODE_CONFIG_DIR
+```
+
+---
+
+## Commands
+
+### `agentfit doctor`
+
+Runs all five diagnostic phases:
+
+1. **Environment** — OS, architecture, logical/physical cores, total/available memory (`sysinfo`).
+2. **Ollama** — version (`/api/version`), installed models (`/api/tags`), running models (`/api/ps`), per-model metadata (`/api/show`).
+3. **OpenCode** — installation/version, config discovery and precedence, JSONC parsing, effective provider/model/limit/compaction config.
+4. **Analysis** — context mismatches, missing input/output limits, wrong model identifiers, unavailable models, provider problems, compaction consistency, memory hints.
+5. **Report** — text or stable JSON with severity, evidence and precise remediation.
+
+Add `--test-tools` to also run the synthetic tool probe against the default
+Ollama-routed model, or `--test-model <model>` to choose one.
+
+### `agentfit test <model>`
+
+Sends a tiny, **harmless, synthetic** function definition (`agentfit_ping`) to
+Ollama's native `POST /api/chat` and verifies:
+
+- a tool call was produced,
+- the function name is exactly `agentfit_ping`,
+- the arguments are valid JSON,
+- the required `message` argument exists.
+
+It never executes the function or any system command. It tests **direct Ollama
+capability only** — not the OpenCode provider adapter or end-to-end agent
+runtime compatibility. This boundary is printed in every test report.
+
+### `agentfit fix`
+
+- `--dry-run` (also the default when no mode flag is given): computes the exact
+  leaf edits and a unified diff, writes nothing.
+- `--apply`: shows the same plan, asks for explicit `yes` confirmation
+  (or use `--yes` in scripts), then:
+  1. re-reads the file and aborts if it changed since planning,
+  2. writes a timestamped backup (`opencode.json.bak-agentfit-YYYYMMDD-HHMMSS`),
+  3. writes atomically via a sibling temp file + rename, preserving permissions,
+  4. re-parses JSONC and verifies every target value,
+  5. automatically restores the backup if validation fails,
+  6. prints the exact rollback command.
+
+AgentFit only edits OpenCode config files. It **never** modifies Ollama
+service settings; Ollama-side changes (e.g. raising `num_ctx`) are printed as
+instructions.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | No high/critical findings (doctor), probe passed (test), fix completed/dry-run OK |
+| `1` | Fatal usage/runtime error or failed fix application |
+| `2` | Doctor found high/critical findings, or the tool probe failed |
+
+---
+
+## Configuration discovery & precedence
+
+AgentFit follows the documented OpenCode order (low → high):
+
+1. system managed config (`/etc/opencode/opencode.json(c)` on Linux),
+2. global user config (`~/.config/opencode/opencode.json(c)`, honors `XDG_CONFIG_HOME` / `OPENCODE_CONFIG_DIR`),
+3. direct project configs from the farthest ancestor to the current directory,
+4. `.opencode/opencode.json(c)` files in the same farthest→closest order
+   (every `.opencode` config overrides every direct config),
+5. an explicit `--config` / `OPENCODE_CONFIG` file short-circuits discovery.
+
+Both `opencode.json` and `opencode.jsonc` are read. JSONC comments and trailing
+commas are supported while preserving line/column error positions. Deep merge
+matches OpenCode's "non-conflicting settings are preserved" behavior.
+
+AgentFit understands both config generations seen in the wild:
+
+- **Legacy:** top-level `provider`, `npm`, `options.baseURL`, model `tool_call`/de-facto `tools`.
+- **Current:** top-level `providers`, `package`, `settings.baseURL`, model `capabilities.tools`, and `limit.{context,input,output}`.
+
+When the effective configuration cannot be determined confidently (parse
+errors, mixed generations, ambiguous `.json` + `.jsonc`, unresolved variable
+substitution), AgentFit reports the limitation and lowers confidence rather
+than inventing a value.
+
+---
+
+## JSON output
+
+`agentfit doctor --json` emits the stable schema `schema_version: "1.0.0"`.
+See **[`docs/JSON_SCHEMA.md`](docs/JSON_SCHEMA.md)** for the documented
+structure and stability policy. Example:
+[`docs/examples/doctor-mismatch.json`](docs/examples/doctor-mismatch.json).
+
+---
+
+## Example reports
+
+Generated from the committed fixtures against the included mock Ollama server
+(no real models required):
+
+- [`docs/examples/doctor-mismatch.txt`](docs/examples/doctor-mismatch.txt) — multiple context/identity/config problems
+- [`docs/examples/doctor-mismatch.json`](docs/examples/doctor-mismatch.json) — same report as JSON
+- [`docs/examples/doctor-healthy.txt`](docs/examples/doctor-healthy.txt) — aligned configuration
+- [`docs/examples/doctor-v2.txt`](docs/examples/doctor-v2.txt) — current `providers` schema
+- [`docs/examples/doctor-ollama-down.txt`](docs/examples/doctor-ollama-down.txt) — server unreachable (no false "model missing")
+- [`docs/examples/test-tool.txt`](docs/examples/test-tool.txt) / [`.json`](docs/examples/test-tool.json) — tool probe
+- [`docs/examples/fix-dry-run.txt`](docs/examples/fix-dry-run.txt) — exact diff preview
+- [`docs/examples/fix-apply.txt`](docs/examples/fix-apply.txt) — backup + apply + rollback instructions
+
+Try them live:
+
+```bash
+python3 scripts/mock_ollama.py --port 11500 &
+agentfit doctor --config fixtures/opencode/legacy-mismatch.jsonc \
+  --ollama-url http://127.0.0.1:11500
+```
+
+---
+
+## Privacy & security
+
+- 100% local diagnostics. The only network calls are to the Ollama endpoint you configure (default `http://127.0.0.1:11434`).
+- No telemetry, no analytics, no external LLM/API calls.
+- Raw configuration files are **never** serialized into reports; only the specific non-secret fields AgentFit needs are emitted. `apiKey` values are not read into the report model.
+- The tool probe executes nothing on your machine.
+- Fixes require an explicit apply + confirmation, keep backups, and validate the result.
+
+See [`docs/SECURITY.md`](docs/SECURITY.md) for the full threat model and
+secret-handling details.
+
+---
+
+## Known limitations
+
+See [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md). Highlights:
+
+- AgentFit diagnoses OpenCode **configuration**, not OpenCode runtime logs or provider adapter bugs.
+- Actual running context depends on Ollama exposing `context_length` in `/api/ps`; otherwise only Modelfile `num_ctx` evidence is available.
+- Cloud providers (Anthropic/OpenAI/…) are parsed but not remotely verified.
+- Auto-fixes are intentionally limited to numeric `limit.*` fields on existing model entries; model renames and provider-block creation remain manual.
+
+---
+
+## Development
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+The workspace has two crates:
+
+- `crates/agentfit-core` — all logic (detection, Ollama client, config parsing, rules, fixes, rendering).
+- `crates/agentfit` — the thin Clap CLI.
+
+Tests include 50+ unit tests (JSONC, merging, context extraction, identity
+matching, the comment-preserving editor, diffing, tool-call validation),
+mock-HTTP tests against a localhost Ollama fixture server, end-to-end engine
+tests, and CLI subprocess tests. No test downloads a model.
+
+The development log with the full feature/test status is in
+[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

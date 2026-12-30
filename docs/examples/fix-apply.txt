@@ -1,0 +1,70 @@
+AgentFit configuration repair
+────────────────────────────────────────────────────────────────────────
+
+File: /tmp/opencode/agentfit-demo/apply/opencode.jsonc
+  INPUT_LIMIT_MISSING /provider/ollama/models/demo-coder:7b-instruct/limit/input: <unset> -> 28672 (derived from existing limits)
+    caveat: Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a separate input maximum.
+  CTX_EXCEEDS_RUNNING /provider/ollama/models/demo-small:latest/limit/context: 16384 -> 4096 (running context (/api/ps))
+  INPUT_LIMIT_MISSING /provider/ollama/models/demo-small:latest/limit/input: <unset> -> 2048 (derived from existing limits)
+    caveat: Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a separate input maximum.
+
+  --- diff ---
+  @@ -20,14 +20,16 @@
+             "tools": true,
+             "limit": {
+               "context": 32768,
+  -            "output": 4096
+  +            "output": 4096,
+  +            "input": 28672
+             }
+           },
+           "demo-small:latest": {
+             "name": "Demo Small",
+             "limit": {
+  -            "context": 16384,
+  -            "output": 2048
+  +            "context": 4096,
+  +            "output": 2048,
+  +            "input": 2048
+             }
+           }
+         }
+
+Dry run only — 3 change(s) across 1 file(s) were NOT written.
+Apply with: agentfit fix --apply (you will be asked to confirm).
+AgentFit configuration repair
+────────────────────────────────────────────────────────────────────────
+
+File: /tmp/opencode/agentfit-demo/apply/opencode.jsonc
+  INPUT_LIMIT_MISSING /provider/ollama/models/demo-coder:7b-instruct/limit/input: <unset> -> 28672 (derived from existing limits)
+    caveat: Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a separate input maximum.
+  CTX_EXCEEDS_RUNNING /provider/ollama/models/demo-small:latest/limit/context: 16384 -> 4096 (running context (/api/ps))
+  INPUT_LIMIT_MISSING /provider/ollama/models/demo-small:latest/limit/input: <unset> -> 2048 (derived from existing limits)
+    caveat: Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a separate input maximum.
+
+  --- diff ---
+  @@ -20,14 +20,16 @@
+             "tools": true,
+             "limit": {
+               "context": 32768,
+  -            "output": 4096
+  +            "output": 4096,
+  +            "input": 28672
+             }
+           },
+           "demo-small:latest": {
+             "name": "Demo Small",
+             "limit": {
+  -            "context": 16384,
+  -            "output": 2048
+  +            "context": 4096,
+  +            "output": 2048,
+  +            "input": 2048
+             }
+           }
+         }
+
+== Apply result ==
+Updated /tmp/opencode/agentfit-demo/apply/opencode.jsonc (3 change(s)).
+  backup: /tmp/opencode/agentfit-demo/apply/opencode.jsonc.bak-agentfit-20261231-003103
+  rollback: cp '/tmp/opencode/agentfit-demo/apply/opencode.jsonc.bak-agentfit-20261231-003103' '/tmp/opencode/agentfit-demo/apply/opencode.jsonc'

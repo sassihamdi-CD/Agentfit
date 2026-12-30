@@ -1,0 +1,20 @@
+//! AgentFit core: local Ollama + OpenCode configuration diagnostics.
+//!
+//! This crate contains all non-CLI logic: environment detection, Ollama API
+//! access, OpenCode config parsing, diagnostic rules, safe repair planning and
+//! report rendering. It performs no telemetry and contacts only local (or
+//! explicitly configured) Ollama endpoints.
+
+pub mod diagnose;
+pub mod engine;
+pub mod env_detect;
+pub mod fix;
+pub mod identity;
+pub mod model;
+pub mod ollama;
+pub mod opencode;
+pub mod report;
+pub mod testing;
+
+pub use engine::{DoctorRequest, EngineError, run_doctor, run_test_command};
+pub use model::{DoctorReport, Finding, SCHEMA_VERSION, Severity};

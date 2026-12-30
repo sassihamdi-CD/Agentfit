@@ -1,0 +1,15 @@
+# Rust build output
+/target
+**/*.rs.bk
+
+# AgentFit runtime artifacts
+*.bak-agentfit-*
+.agentfit-tmp-*
+
+# Local environment / editor
+.env
+.env.*
+.idea/
+.vscode/
+*.swp
+.DS_Store

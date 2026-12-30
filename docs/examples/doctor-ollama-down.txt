@@ -1,0 +1,68 @@
+AgentFit v0.1.0 — local agent configuration doctor
+Generated: 2026-12-30T23:31:03Z
+────────────────────────────────────────────────────────────────────────
+
+== Environment ==
+OS:       linux 24.04 (x86_64)
+CPU:      12 logical cores, 6 physical
+Memory:   15.0 GiB total, 4.9 GiB available
+
+== OpenCode ==
+Installed: opencode v2.6.7 (/tmp/opencode/agentfit-demo/bin/opencode)
+Config dir: /tmp/opencode/agentfit-demo/home/.config/opencode (exists)
+Config files (merge order, low → high precedence):
+  1. [explicit] fixtures/opencode/minimal.json (json, parsed, 86 bytes)
+Effective config confidence: high
+  • limitation: Using the explicitly supplied config file only; global/project layers were not merged.
+Default model: ollama/demo-coder:7b (fixtures/opencode/minimal.json /model)
+Providers: none configured
+
+== Context comparison (native window vs allocated vs OpenCode) ==
+  No explicitly configured Ollama provider models to compare.
+  (Built-in Ollama auto-discovery models are listed in the Ollama section.)
+
+== Ollama ==
+Status: UNREACHABLE at http://127.0.0.1:1
+  error: /api/version: HTTP request failed: error sending request for url (http://127.0.0.1:1/api/version) (connect)
+  error: /api/tags: HTTP request failed: error sending request for url (http://127.0.0.1:1/api/tags) (connect)
+  error: /api/ps: HTTP request failed: error sending request for url (http://127.0.0.1:1/api/ps) (connect)
+
+== Findings (3) ==
+
+[HIGH] OLLAMA_UNREACHABLE — Cannot reach the Ollama server
+  AgentFit could not query http://127.0.0.1:1 (version/tags/ps failed). Context and model
+  identity checks that depend on Ollama were skipped.
+  evidence:
+    {
+      "base_url": "http://127.0.0.1:1",
+      "errors": [
+        "/api/version: HTTP request failed: error sending request for url (http://127.0.0.1:1/api/version) (connect)",
+        "/api/tags: HTTP request failed: error sending request for url (http://127.0.0.1:1/api/tags) (connect)",
+        "/api/ps: HTTP request failed: error sending request for url (http://127.0.0.1:1/api/ps) (connect)"
+      ]
+    }
+  remediation:
+    1. Start Ollama: `ollama serve` (or `systemctl --user start ollama` / `systemctl start
+       ollama`)
+    2. Verify with `curl http://127.0.0.1:11434/api/version`
+    3. If Ollama runs elsewhere, pass --ollama-url or set OLLAMA_HOST / AGENTFIT_OLLAMA_URL
+    4. For a remote server, ensure it listens on 0.0.0.0 and OLLAMA_ORIGINS/firewall allow
+       access
+
+[INFO] COMPACTION_DEFAULTS — Using OpenCode default compaction settings
+  No compaction block is present; OpenCode's version-specific defaults apply. AgentFit does not
+  assume their exact values.
+  remediation:
+    1. Add an explicit compaction block if you want reproducible behavior across machines.
+
+[INFO] OLLAMA_EVIDENCE_UNAVAILABLE — Ollama-dependent checks skipped
+  Native context windows, running allocations and tool capability could not be verified until
+  Ollama is reachable. Configuration-only checks still ran.
+
+== Notices ==
+  • All diagnostics run locally; AgentFit sends no telemetry and uploads no data.
+  • Ollama endpoint: http://127.0.0.1:1 (source: explicit --ollama-url).
+
+== Summary ==
+0 critical, 1 high, 0 medium, 0 low, 2 info; 0 fixable finding(s); status: problems
+No configuration was modified by `doctor`.

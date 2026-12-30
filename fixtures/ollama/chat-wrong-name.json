@@ -1,0 +1,18 @@
+{
+  "model": "demo-coder:7b",
+  "message": {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+      {
+        "function": {
+          "name": "some_other_function",
+          "arguments": {
+            "message": "agentfit-ok"
+          }
+        }
+      }
+    ]
+  },
+  "done": true
+}

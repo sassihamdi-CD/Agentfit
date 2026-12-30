@@ -1,0 +1,197 @@
+# AgentFit JSON report schema (doctor)
+
+`agentfit doctor --json` prints one JSON object to stdout. The schema is
+versioned by the top-level `schema_version` field.
+
+## Stability policy
+
+- `schema_version` follows semver-ish `MAJOR.MINOR.PATCH`; the current value is **`"1.0.0"`**.
+- Within a major version, fields are **additive**: new optional fields, enum
+  variants, or findings may appear. Consumers must ignore unknown fields.
+- Removing or renaming a field, or changing a field's type, requires a major
+  version bump.
+- Finding `id` strings are stable rule identifiers. New IDs may be added.
+- The text report is not covered by this stability policy; parse JSON for
+  automation.
+
+## Top-level shape
+
+```jsonc
+{
+  "schema_version": "1.0.0",
+  "agentfit_version": "0.1.0",
+  "generated_at": "2026-12-30T22:52:35Z",   // RFC 3339 UTC, second precision
+  "command": "doctor",
+  "environment": { /* EnvironmentInfo */ },
+  "opencode": { /* OpenCodeAnalysis */ },
+  "ollama": { /* OllamaReport */ },
+  "tool_test": null,                        // present only with --test-tools/--test-model
+  "findings": [ /* Finding[] */ ],
+  "notices": ["..."],
+  "summary": { /* ReportSummary */ }
+}
+```
+
+## `environment`
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `os` | string | `std::env::consts::OS`, e.g. `linux` |
+| `os_version` | string? | From `sysinfo`; may be absent |
+| `arch` | string | e.g. `x86_64`, `aarch64` |
+| `logical_cpu_cores` | integer | |
+| `physical_cpu_cores` | integer? | |
+| `total_memory_bytes` | integer | |
+| `available_memory_bytes` | integer | |
+
+## `opencode`
+
+```text
+OpenCodeAnalysis
+├── installed: bool
+├── binary_path: string?
+├── version: string?                 # `opencode --version` output
+├── config_dir: string
+├── config_dir_exists: bool
+├── files: ConfigFileReport[]
+├── effective: EffectiveConfig
+├── confidence: "high" | "medium" | "low"
+├── limitations: string[]
+└── parse_errors: ConfigParseError[]
+```
+
+`ConfigFileReport`:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `path` | string | Absolute or as-supplied path |
+| `layer` | string enum | `system`, `global`, `project_direct`, `project_dot_opencode`, `explicit` |
+| `precedence` | integer | Higher wins |
+| `exists` | bool | |
+| `format` | string | `json`, `jsonc`, `unknown` |
+| `bytes` | integer | |
+| `parsed` | bool | |
+| `error` | object? | `{file, line, column, message}` |
+
+`EffectiveConfig`:
+
+- `default_model`: `{raw, provider?, model, variant?, source?}` where `source = {file, pointer}`.
+- `compaction`: `{auto?, keep_tokens?, buffer_raw?, buffer_fraction?, source?}`.
+  `buffer_fraction` is a fraction of the context window (`0.25` = 25%).
+- `providers[]`:
+
+```text
+ProviderInfo
+├── id: string
+├── generation: "legacy" | "v2" | "mixed"
+├── runtime: "ollama_builtin" | "ollama_compatible"
+│            | "open_ai_compatible" | "builtin" | "other"
+├── package: string?
+├── base_url: string?                 // verbatim configured value (may end /v1)
+├── base_url_resolution: "literal" | "env_substituted" | "unresolved" | "defaulted"
+├── base_url_source: {file, pointer}?
+├── source: {file, pointer}
+└── models[]: ModelInfo
+    ├── key, model_id?, name?
+    ├── context_limit?, input_limit?, output_limit?   // u64 or null
+    ├── tools_declared: bool?
+    ├── tools_key: "capabilities.tools" | "tool_call" | "tools" | ...
+    ├── source: {file, pointer}
+    ├── leaf_sources: { context?: Source, input?: Source, output?: Source }
+    └── unknown_keys: string[]
+```
+
+`Source` is `{ "file": string, "pointer": string }` with a JSON-pointer-like
+path (`~`/`/` escaped).
+
+## `ollama`
+
+```text
+OllamaReport
+├── reachable: bool                  // any endpoint answered (incl. HTTP errors)
+├── tags_available: bool             // GET /api/tags succeeded; identity checks require this
+├── base_url: string                 // normalized native root, no /v1 suffix
+├── version: string?
+├── models[]: OllamaModelReport
+│   ├── name, digest?, size_bytes?
+│   ├── family?, parameter_size?, quantization?
+│   ├── capabilities: string[]       // from /api/show, e.g. ["completion","tools"]
+│   ├── native_context?              // model_info.*.context_length — architecture maximum
+│   ├── modelfile_num_ctx?           // num_ctx in Modelfile/parameters
+│   ├── details_available: bool
+│   └── show_error?: string
+├── running[]: OllamaRunningReport
+│   ├── name, size_vram_bytes?, expires_at?
+│   ├── allocated_context?           // /api/ps context_length — actual allocation
+│   └── context_source: "api_ps_context_length" | "unavailable"
+└── errors: string[]
+```
+
+**Do not equate `native_context` with `allocated_context`.**
+
+## `findings[]`
+
+```jsonc
+{
+  "id": "CTX_EXCEEDS_RUNNING",       // stable rule id
+  "severity": "high",                // critical|high|medium|low|info
+  "title": "...",
+  "message": "...",
+  "remediation": ["step 1", "step 2"],
+  "evidence": { },                   // arbitrary rule-specific object, optional
+  "target": {                        // optional precise config location
+    "file": "...",
+    "pointer": "/provider/ollama/models/.../limit/context",
+    "provider": "ollama",
+    "model": "..."
+  },
+  "fixes": [ FixProposal ]           // optional safe edits
+}
+```
+
+`FixProposal`:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `rule_id` | string | Finding that produced it |
+| `file` | string | Target config file |
+| `path` | string[] | Object-key path from config root |
+| `field` | `"context"` \| `"input"` \| `"output"` | |
+| `value` | integer | Proposed value |
+| `basis` | string enum | `running_context`, `modelfile_num_ctx`, `native_context`, `derived_from_limits` |
+| `caveat` | string? | e.g. Ollama-side action still required |
+
+## `summary`
+
+```json
+{
+  "critical": 0,
+  "high": 1,
+  "medium": 1,
+  "low": 3,
+  "info": 1,
+  "fixable_findings": 2,
+  "status": "problems"
+}
+```
+
+`status` is `"ok"` (no medium+), `"warnings"` (medium/low only), or
+`"problems"` (any high/critical).
+
+## `tool_test`
+
+Present when the probe runs. See the `ToolTestReport` fields in
+[`../fixtures`](../fixtures) or the example
+[`examples/test-tool.json`](examples/test-tool.json). Key fields: `ok`,
+`tool_call_produced`, `name_matches`, `arguments_valid_json`,
+`required_arguments_present`, `missing_arguments[]`, `timed_out`,
+`error_kind` (`connect`, `timeout`, `http_status`, `api_error`, `decode`,
+`no_tool_call`, `wrong_function_name`, `bad_arguments`,
+`missing_required_arguments`), `duration_ms`, `scope_notice`.
+
+## Example: minimal consumption with `jq`
+
+```bash
+agentfit doctor --json \
+  | jq -r '.findings[] | select(.severity=="high") | "\(.id): \(.title)"'
+```
