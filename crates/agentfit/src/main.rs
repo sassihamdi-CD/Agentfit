@@ -76,6 +76,10 @@ struct DoctorArgs {
     /// Timeout for the tool-call probe in seconds (model loading can be slow).
     #[arg(long, default_value_t = 120, value_name = "SECS")]
     tool_timeout: u64,
+
+    /// Include redacted raw request/response bodies for the tool probe.
+    #[arg(short = 'v', long)]
+    verbose: bool,
 }
 
 #[derive(Args, Debug)]
@@ -93,6 +97,10 @@ struct TestArgs {
     /// Probe timeout in seconds (model loading can be slow).
     #[arg(long, default_value_t = 120, value_name = "SECS")]
     timeout: u64,
+
+    /// Print the redacted raw request and raw model response.
+    #[arg(short = 'v', long)]
+    verbose: bool,
 }
 
 #[derive(Args, Debug)]
@@ -144,6 +152,7 @@ async fn run_doctor_cmd(args: DoctorArgs) -> ExitCode {
     req.test_tools = args.test_tools || args.test_model.is_some();
     req.test_model = args.test_model;
     req.tool_timeout_secs = args.tool_timeout;
+    req.verbose = args.verbose;
 
     let report = match run_doctor(req).await {
         Ok(report) => report,
@@ -171,6 +180,7 @@ async fn run_test_cmd(args: TestArgs) -> ExitCode {
         &args.model,
         args.common.ollama_url.as_deref(),
         args.timeout,
+        args.verbose,
     )
     .await
     {

@@ -259,3 +259,30 @@ async fn doctor_unreachable_ollama_exits_two() {
     assert!(!ids.contains(&"DEFAULT_OLLAMA_MODEL_NOT_INSTALLED"));
     assert_eq!(json["ollama"]["tags_available"], false);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn test_command_classifies_content_encoded_call() {
+    let server =
+        MockOllamaServer::start(fixtures().join("ollama"), ChatBehavior::ContentToolCall).await;
+    let output = base_command()
+        .args([
+            "test",
+            "qwen2.5-coder:3b",
+            "--ollama-url",
+            &server.url(),
+            "--json",
+            "--timeout",
+            "30",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["ok"], false);
+    assert_eq!(json["error_kind"], "tool_call_in_content");
+    assert_eq!(json["content_encoded_call"]["detected"], true);
+    assert_eq!(
+        json["content_encoded_call"]["name"], "agentfit_ping",
+        "the model understood the tool even though the channel was wrong"
+    );
+}

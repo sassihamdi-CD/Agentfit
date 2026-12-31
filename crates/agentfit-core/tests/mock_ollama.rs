@@ -74,6 +74,7 @@ async fn tool_probe_passes_on_valid_call() {
         "demo-coder:7b",
         Duration::from_secs(10),
         Duration::from_secs(5),
+        false,
     )
     .await;
 
@@ -95,18 +96,90 @@ async fn tool_probe_passes_on_valid_call() {
 }
 
 #[tokio::test]
-async fn tool_probe_reports_no_tool_call() {
+async fn tool_probe_classifies_prose_decline() {
     let (_server, client) = setup(ChatBehavior::NoTool).await;
     let test = run_tool_test(
         &client,
         "demo-small:latest",
         Duration::from_secs(10),
         Duration::from_secs(5),
+        false,
     )
     .await;
     assert!(!test.ok);
     assert!(!test.tool_call_produced);
-    assert_eq!(test.error_kind.as_deref(), Some("no_tool_call"));
+    assert_eq!(test.error_kind.as_deref(), Some("model_declined"));
+    assert!(test.message_content.is_some());
+}
+
+#[tokio::test]
+async fn tool_probe_classifies_content_encoded_call() {
+    let (_server, client) = setup(ChatBehavior::ContentToolCall).await;
+    let test = run_tool_test(
+        &client,
+        "qwen2.5-coder:3b",
+        Duration::from_secs(10),
+        Duration::from_secs(5),
+        false,
+    )
+    .await;
+    assert!(!test.ok, "strict native contract must fail");
+    assert!(!test.tool_call_produced, "no native tool_calls entry");
+    assert_eq!(test.error_kind.as_deref(), Some("tool_call_in_content"));
+    let cc = test
+        .content_encoded_call
+        .as_ref()
+        .expect("content call evidence");
+    assert_eq!(cc.name.as_deref(), Some("agentfit_ping"));
+    assert!(cc.name_matches);
+    assert!(cc.required_arguments_present);
+    assert_eq!(test.done_reason.as_deref(), Some("stop"));
+}
+
+#[tokio::test]
+async fn tool_probe_classifies_empty_response() {
+    let (_server, client) = setup(ChatBehavior::Empty).await;
+    let test = run_tool_test(
+        &client,
+        "demo-small:latest",
+        Duration::from_secs(10),
+        Duration::from_secs(5),
+        false,
+    )
+    .await;
+    assert_eq!(test.error_kind.as_deref(), Some("empty_response"));
+}
+
+#[tokio::test]
+async fn tool_probe_classifies_truncation() {
+    let (_server, client) = setup(ChatBehavior::Length).await;
+    let test = run_tool_test(
+        &client,
+        "demo-coder:7b",
+        Duration::from_secs(10),
+        Duration::from_secs(5),
+        false,
+    )
+    .await;
+    assert_eq!(test.error_kind.as_deref(), Some("truncated"));
+    assert_eq!(test.done_reason.as_deref(), Some("length"));
+}
+
+#[tokio::test]
+async fn tool_probe_verbose_includes_redacted_raw_exchange() {
+    let (_server, client) = setup(ChatBehavior::ContentToolCall).await;
+    let test = run_tool_test(
+        &client,
+        "qwen2.5-coder:3b",
+        Duration::from_secs(10),
+        Duration::from_secs(5),
+        true,
+    )
+    .await;
+    let req = test.raw_request.expect("raw request in verbose");
+    let resp = test.raw_response.expect("raw response in verbose");
+    assert!(req.contains("agentfit_ping"));
+    assert!(resp.contains("agentfit_ping"));
 }
 
 #[tokio::test]
@@ -117,6 +190,7 @@ async fn tool_probe_reports_wrong_function_name() {
         "demo-coder:7b",
         Duration::from_secs(10),
         Duration::from_secs(5),
+        false,
     )
     .await;
     assert!(!test.ok);
@@ -133,6 +207,7 @@ async fn tool_probe_reports_malformed_arguments() {
         "demo-coder:7b",
         Duration::from_secs(10),
         Duration::from_secs(5),
+        false,
     )
     .await;
     assert!(!test.ok);
@@ -150,6 +225,7 @@ async fn tool_probe_classifies_timeout() {
         "demo-coder:7b",
         Duration::from_millis(300),
         Duration::from_secs(5),
+        false,
     )
     .await;
     assert!(!test.ok);

@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde_json::{Map, Value};
 
 use super::client::OllamaClient;
-use super::types::{OllamaModelReport, OllamaReport, OllamaRunningReport};
+use super::types::{ModelArch, OllamaModelReport, OllamaReport, OllamaRunningReport};
 
 /// Collect a complete [`OllamaReport`]. Collection errors are captured in the
 /// report instead of aborting the doctor run.
@@ -91,6 +91,8 @@ pub async fn collect_report(
             capabilities: Vec::new(),
             native_context: None,
             modelfile_num_ctx: None,
+            arch: None,
+            context: None,
             details_available: false,
             show_error: None,
         };
@@ -99,16 +101,16 @@ pub async fn collect_report(
             Ok(show) => {
                 report.details_available = true;
                 report.capabilities = show.capabilities.clone().unwrap_or_default();
-                let arch = show
+                let arch_name = show
                     .model_info
                     .as_ref()
                     .and_then(|info| info.get("general.architecture"))
                     .and_then(Value::as_str)
                     .map(str::to_string);
-                report.native_context = show
-                    .model_info
-                    .as_ref()
-                    .and_then(|info| extract_native_context(info, arch.as_deref()));
+                if let Some(info) = show.model_info.as_ref() {
+                    report.native_context = extract_native_context(info, arch_name.as_deref());
+                    report.arch = Some(extract_arch(info, arch_name.as_deref()));
+                }
                 report.modelfile_num_ctx =
                     extract_num_ctx(show.modelfile.as_deref(), show.parameters.as_deref());
             }
@@ -168,6 +170,53 @@ pub fn extract_native_context(
         }
     }
     fallback
+}
+
+/// Extract architecture parameters used for KV-cache size estimation.
+/// Missing fields stay `None`; callers must not invent them.
+pub fn extract_arch(info: &Map<String, Value>, architecture: Option<&str>) -> ModelArch {
+    let prefixed = |field: &str| -> Option<u64> {
+        let arch = architecture?;
+        info.get(&format!("{arch}.{field}"))?.as_u64()
+    };
+    let any_suffix = |suffix: &str| -> Option<u64> {
+        for (key, value) in info {
+            if key.ends_with(suffix) {
+                if let Some(n) = value.as_u64() {
+                    return Some(n);
+                }
+            }
+        }
+        None
+    };
+
+    let architecture = architecture.map(str::to_string).or_else(|| {
+        info.get("general.architecture")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    });
+    let block_count = prefixed("block_count").or_else(|| any_suffix(".block_count"));
+    let attention_heads =
+        prefixed("attention.head_count").or_else(|| any_suffix(".attention.head_count"));
+    let kv_heads = prefixed("attention.head_count_kv")
+        .or_else(|| any_suffix(".attention.head_count_kv"))
+        .or(attention_heads);
+    let embedding_length = prefixed("embedding_length").or_else(|| any_suffix(".embedding_length"));
+    let explicit_head_dim =
+        prefixed("attention.key_length").or_else(|| any_suffix(".attention.key_length"));
+    let head_dim = explicit_head_dim.or_else(|| match (embedding_length, attention_heads) {
+        (Some(emb), Some(heads)) if heads > 0 => Some(emb / heads),
+        _ => None,
+    });
+
+    ModelArch {
+        architecture,
+        block_count,
+        attention_heads,
+        kv_heads,
+        embedding_length,
+        head_dim,
+    }
 }
 
 /// Parse `num_ctx` from a Modelfile (`PARAMETER num_ctx 8192`) or from the

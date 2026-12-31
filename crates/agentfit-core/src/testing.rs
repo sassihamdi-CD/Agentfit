@@ -16,14 +16,22 @@ use tokio::net::{TcpListener, TcpStream};
 /// How the mock answers `POST /api/chat`.
 #[derive(Debug, Clone)]
 pub enum ChatBehavior {
-    /// Serve chat-tool-call.json.
+    /// Serve chat-tool-call.json (native tool_calls).
     ToolCall,
-    /// Serve chat-no-tool.json.
+    /// Serve chat-no-tool.json (prose, no call).
     NoTool,
     /// Serve chat-wrong-name.json.
     WrongName,
     /// Return arguments that are not valid JSON objects.
     MalformedArguments,
+    /// Serve chat-content-tool-call.json (call embedded in content).
+    ContentToolCall,
+    /// Serve chat-declined.json (explicit prose decline).
+    Declined,
+    /// Serve chat-empty.json.
+    Empty,
+    /// Serve chat-length.json (done_reason=length).
+    Length,
     /// Delay the response (timeout tests).
     Delay(Duration),
     /// Return an Ollama-style error with HTTP 500.
@@ -259,7 +267,11 @@ async fn handle_connection(
             other => {
                 let file = match other {
                     ChatBehavior::NoTool => "chat-no-tool.json",
+                    ChatBehavior::Declined => "chat-declined.json",
+                    ChatBehavior::Empty => "chat-empty.json",
+                    ChatBehavior::Length => "chat-length.json",
                     ChatBehavior::WrongName => "chat-wrong-name.json",
+                    ChatBehavior::ContentToolCall => "chat-content-tool-call.json",
                     _ => "chat-tool-call.json",
                 };
                 let bytes = fixture_json(&fixtures, file);

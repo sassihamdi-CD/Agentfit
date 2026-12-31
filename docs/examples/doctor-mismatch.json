@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "agentfit_version": "0.1.0",
-  "generated_at": "2026-12-30T23:31:03Z",
+  "agentfit_version": "0.1.1",
+  "generated_at": "2026-12-31T01:22:44Z",
   "command": "doctor",
   "environment": {
     "os": "linux",
@@ -10,7 +10,7 @@
     "logical_cpu_cores": 12,
     "physical_cpu_cores": 6,
     "total_memory_bytes": 16080240640,
-    "available_memory_bytes": 5296812032
+    "available_memory_bytes": 9109856256
   },
   "opencode": {
     "installed": true,
@@ -140,6 +140,31 @@
         ],
         "native_context": 32768,
         "modelfile_num_ctx": 8192,
+        "arch": {
+          "architecture": "demoarch",
+          "block_count": 28,
+          "embedding_length": 4096
+        },
+        "context": {
+          "native_context": 32768,
+          "modelfile_num_ctx": 8192,
+          "running_context": 8192,
+          "ollama_default_num_ctx": 4096,
+          "allocation_source": "modelfile_num_ctx",
+          "explanation": "demo-coder:7b reports a native context window of 32768 tokens. Its Modelfile/parameters set num_ctx=8192. The live /api/ps allocation is 8192 tokens (source: modelfile_num_ctx).",
+          "memory": {
+            "model_size_bytes": 4500000000,
+            "size_vram_bytes": 4200000000,
+            "system_total_memory_bytes": 16080240640,
+            "system_available_memory_bytes": 9109856256,
+            "fully_cpu": false
+          },
+          "increase_assessment": "uncertain",
+          "increase_reasons": [
+            "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+          ],
+          "recommended_action": "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context."
+        },
         "details_available": true
       },
       {
@@ -154,6 +179,29 @@
         ],
         "native_context": 8192,
         "modelfile_num_ctx": 4096,
+        "arch": {
+          "architecture": "demosmall"
+        },
+        "context": {
+          "native_context": 8192,
+          "modelfile_num_ctx": 4096,
+          "running_context": 4096,
+          "ollama_default_num_ctx": 4096,
+          "allocation_source": "modelfile_num_ctx",
+          "explanation": "demo-small:latest reports a native context window of 8192 tokens. Its Modelfile/parameters set num_ctx=4096. The live /api/ps allocation is 4096 tokens (source: modelfile_num_ctx).",
+          "memory": {
+            "model_size_bytes": 1200000000,
+            "size_vram_bytes": 1100000000,
+            "system_total_memory_bytes": 16080240640,
+            "system_available_memory_bytes": 9109856256,
+            "fully_cpu": false
+          },
+          "increase_assessment": "uncertain",
+          "increase_reasons": [
+            "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+          ],
+          "recommended_action": "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context."
+        },
         "details_available": true
       }
     ],
@@ -377,6 +425,56 @@
         "pointer": "/provider/ollama",
         "provider": "ollama"
       }
+    },
+    {
+      "id": "OLLAMA_CONTEXT_ALLOCATION",
+      "severity": "info",
+      "title": "Ollama allocates less context than the model's native window",
+      "message": "demo-coder:7b: native 32768 tokens but the live allocation is 8192 tokens. demo-coder:7b reports a native context window of 32768 tokens. Its Modelfile/parameters set num_ctx=8192. The live /api/ps allocation is 8192 tokens (source: modelfile_num_ctx).",
+      "remediation": [
+        "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context.",
+        "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+      ],
+      "evidence": {
+        "allocation_source": "modelfile_num_ctx",
+        "extra_kv_bytes_to_native_fp16": null,
+        "increase_assessment": "uncertain (GPU/VRAM or evidence gap)",
+        "increase_reasons": [
+          "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+        ],
+        "kv_bytes_per_token_fp16": null,
+        "model": "demo-coder:7b",
+        "modelfile_num_ctx": 8192,
+        "native_context": 32768,
+        "running_context": 8192,
+        "size_vram_bytes": 4200000000,
+        "system_available_memory_bytes": 9109856256
+      }
+    },
+    {
+      "id": "OLLAMA_CONTEXT_ALLOCATION",
+      "severity": "info",
+      "title": "Ollama allocates less context than the model's native window",
+      "message": "demo-small:latest: native 8192 tokens but the live allocation is 4096 tokens. demo-small:latest reports a native context window of 8192 tokens. Its Modelfile/parameters set num_ctx=4096. The live /api/ps allocation is 4096 tokens (source: modelfile_num_ctx).",
+      "remediation": [
+        "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context.",
+        "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+      ],
+      "evidence": {
+        "allocation_source": "modelfile_num_ctx",
+        "extra_kv_bytes_to_native_fp16": null,
+        "increase_assessment": "uncertain (GPU/VRAM or evidence gap)",
+        "increase_reasons": [
+          "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+        ],
+        "kv_bytes_per_token_fp16": null,
+        "model": "demo-small:latest",
+        "modelfile_num_ctx": 4096,
+        "native_context": 8192,
+        "running_context": 4096,
+        "size_vram_bytes": 1100000000,
+        "system_available_memory_bytes": 9109856256
+      }
     }
   ],
   "notices": [
@@ -388,7 +486,7 @@
     "high": 4,
     "medium": 0,
     "low": 3,
-    "info": 1,
+    "info": 3,
     "fixable_findings": 3,
     "status": "problems"
   }

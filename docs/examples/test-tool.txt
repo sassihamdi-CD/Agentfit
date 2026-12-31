@@ -4,11 +4,11 @@ AgentFit tool-calling probe
 == Tool-calling probe (synthetic, harmless) ==
 Model:    demo-coder:7b
 Endpoint: http://127.0.0.1:11500/api/chat
-Result:   PASS
-Tool call produced: true; name matches: true; arguments valid JSON: true; required args present: true
+Result:   PASS (native tool_calls)
+Native tool_calls: true; name matches: true; arguments valid JSON: true; required args present: true
 Function name returned: agentfit_ping (expected agentfit_ping)
 Arguments: {"message":"agentfit-ok"}
-Duration: 1 ms
+Duration: 0 ms
 Scope: This probes Ollama's native /api/chat endpoint only. It does not test the OpenCode provider adapter, prompt templating inside OpenCode, or end-to-end agent tool execution.
 
 PASS: the model produced the expected valid tool call via native Ollama API.

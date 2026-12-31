@@ -178,16 +178,34 @@ OllamaReport
 `status` is `"ok"` (no medium+), `"warnings"` (medium/low only), or
 `"problems"` (any high/critical).
 
+## `ollama.models[].context` (v0.1.1+)
+
+Evidence-based context allocation facts: `native_context`,
+`modelfile_num_ctx`, `running_context`, `ollama_default_num_ctx`,
+`allocation_source` (`modelfile_num_ctx` |
+`ollama_default_confirmed_by_ps` | `running_only` | `unknown`),
+`kv_bytes_per_token_fp16`, `kv_bytes_native_fp16`,
+`kv_bytes_running_fp16`, `extra_kv_bytes_to_native_fp16`, `memory`
+(`model_size_bytes`, `size_vram_bytes`, system RAM, `fully_cpu`),
+`increase_assessment` (`probably_safe` | `uncertain` |
+`memory_constrained` | `not_applicable`), `increase_reasons[]`,
+`recommended_action`.
+
 ## `tool_test`
 
-Present when the probe runs. See the `ToolTestReport` fields in
-[`../fixtures`](../fixtures) or the example
+Present when the probe runs. See the example
 [`examples/test-tool.json`](examples/test-tool.json). Key fields: `ok`,
-`tool_call_produced`, `name_matches`, `arguments_valid_json`,
-`required_arguments_present`, `missing_arguments[]`, `timed_out`,
-`error_kind` (`connect`, `timeout`, `http_status`, `api_error`, `decode`,
-`no_tool_call`, `wrong_function_name`, `bad_arguments`,
-`missing_required_arguments`), `duration_ms`, `scope_notice`.
+`tool_call_produced` (native channel only), `name_matches`,
+`arguments_valid_json`, `required_arguments_present`, `missing_arguments[]`,
+`timed_out`, `done_reason`, `completion_tokens`, `message_content`,
+`content_encoded_call` (`detected`, `format`, `name`, `arguments`, ...),
+`raw_request`/`raw_response` (verbose only, redacted), `duration_ms`,
+`scope_notice`.
+
+`error_kind` values: transport — `connect`, `timeout`, `http_status`,
+`api_error`, `decode`; native-call validation — `wrong_function_name`,
+`bad_arguments`, `missing_required_arguments`; no-native-call —
+`tool_call_in_content`, `model_declined`, `empty_response`, `truncated`.
 
 ## Example: minimal consumption with `jq`
 

@@ -18,10 +18,11 @@
   "missing_arguments": [],
   "required_arguments_present": true,
   "timed_out": false,
-  "duration_ms": 1,
+  "duration_ms": 0,
   "capabilities_from_show": [
     "completion",
     "tools"
   ],
+  "message_content": "",
   "scope_notice": "This probes Ollama's native /api/chat endpoint only. It does not test the OpenCode provider adapter, prompt templating inside OpenCode, or end-to-end agent tool execution."
 }

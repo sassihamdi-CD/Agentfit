@@ -44,13 +44,30 @@ here rather than hidden.
 - `agentfit test` exercises **Ollama's native `/api/chat` API only**. It does
   not start OpenCode, does not use the OpenAI-compatible `/v1/chat/completions`
   adapter, and does not validate OpenCode's prompt templating or agent loop.
-  - Passing means the Ollama model/tag can emit a well-formed tool call.
+  - Passing means the Ollama model/tag emits a well-formed **native** tool call.
   - Failing does not prove OpenCode itself is broken; it localizes the problem
     to the model/template/Ollama layer.
 - Tool capability metadata (`/api/show` `capabilities`) is server-reported and
-  can lag template reality; the live probe is the stronger signal.
+  can lag template reality; the live probe is the stronger signal. **A `tools`
+  capability does not guarantee reliable agentic tool calling.** On
+  qwen2.5-coder:3b (Ollama 0.40.26) the model emits the call as bare JSON in
+  `message.content` instead of the `<tool_call>` wrapper / native
+  `tool_calls`; AgentFit reports this as `tool_call_in_content`. See
+  [`INVESTIGATION-v0.1.1.md`](INVESTIGATION-v0.1.1.md).
 - The probe uses a fixed harmless function and a short prompt; it does not
   measure reliability across many turns.
+- `--verbose` includes redacted raw request/response bodies; redaction is
+  best-effort and the probe request itself contains no credentials.
+
+## Context allocation estimates
+
+- KV-cache memory is an **fp16 upper-bound estimate** derived from
+  `model_info` layer/head dimensions; real usage may be lower with KV
+  quantization and varies by runtime.
+- Free **VRAM** is not exposed by `/api/ps`; GPU-offloaded models therefore get
+  an `uncertain` increase assessment even when system RAM is plentiful.
+- AgentFit never changes `num_ctx`, Ollama environment variables or OpenCode
+  config; increase instructions are manual.
 
 ## Repairs (`fix`)
 

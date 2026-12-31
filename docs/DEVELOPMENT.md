@@ -256,3 +256,33 @@ python3 scripts/mock_ollama.py --port 11500 &
   --config fixtures/opencode/legacy-mismatch.jsonc \
   --ollama-url http://127.0.0.1:11500
 ```
+
+---
+
+## 8. v0.1.1 — tool-calling investigation update
+
+Focused follow-up after a real `qwen2.5-coder:3b` probe failed. Full write-up:
+[`INVESTIGATION-v0.1.1.md`](INVESTIGATION-v0.1.1.md).
+
+Changes (no scope expansion beyond tool diagnostics + context explanation):
+
+- **Root cause found empirically:** the model returns the call as bare JSON in
+  `message.content`; Ollama only maps `<tool_call>`-wrapped calls to native
+  `message.tool_calls`. Reproduced with Ollama's own documented weather
+  example, ruling out the AgentFit prompt.
+- New `tool_call_in_content` classification plus `model_declined`,
+  `empty_response`, `truncated`; transport/HTTP/timeout categories unchanged.
+- `ToolTestReport` gains `done_reason`, `completion_tokens`,
+  `message_content`, `content_encoded_call`, and verbose-only redacted
+  `raw_request`/`raw_response`; new `redact` module.
+- New `diagnose/context.rs`: native vs Modelfile `num_ctx` vs live `/api/ps`
+  allocation, fp16 KV-cache estimate from architecture fields, RAM/VRAM
+  safety assessment, and the `OLLAMA_CONTEXT_ALLOCATION` info finding.
+- Mock server + fixtures extended for every new category; Python demo mock
+  gained matching scenarios.
+
+Test totals for v0.1.1: **96 passing** (69 unit, 11 mock-HTTP, 9 engine/fix,
+7 CLI), `cargo fmt --check` and `cargo clippy --all-targets -D warnings` clean.
+Live verification against the installed qwen2.5-coder:3b produced the expected
+`tool_call_in_content` diagnosis and the 4096-vs-32768 context explanation;
+no models downloaded and no OpenCode/Ollama settings changed.

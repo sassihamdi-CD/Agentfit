@@ -1,11 +1,11 @@
-AgentFit v0.1.0 — local agent configuration doctor
-Generated: 2026-12-30T23:31:03Z
+AgentFit v0.1.1 — local agent configuration doctor
+Generated: 2026-12-31T01:22:44Z
 ────────────────────────────────────────────────────────────────────────
 
 == Environment ==
 OS:       linux 24.04 (x86_64)
 CPU:      12 logical cores, 6 physical
-Memory:   15.0 GiB total, 4.9 GiB available
+Memory:   15.0 GiB total, 8.5 GiB available
 
 == OpenCode ==
 Installed: opencode v2.6.7 (/tmp/opencode/agentfit-demo/bin/opencode)

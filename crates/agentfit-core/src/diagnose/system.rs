@@ -389,9 +389,27 @@ pub fn tool_test_finding(test: &ToolTestReport) -> Finding {
             "The request timed out; the model may still be loading. Retry with a larger timeout \
              (--timeout) or preload the model (`ollama run <model>`).",
         );
+    } else if test.error_kind.as_deref() == Some("tool_call_in_content") {
+        f = f.remediation_step(
+            "The model understood the tool but serialized the call into message.content instead \
+             of the native tool_calls field (often a chat-template/parser adherence issue on \
+             small or community tags). Ollama and OpenCode only execute native tool_calls, so \
+             treat this tag as unreliable for agentic tool use; try an official tool-tuned tag \
+             (e.g. a non-coder instruct variant) and re-run `agentfit test`.",
+        );
+        f = f.remediation_step(
+            "Do NOT rely on /api/show `tools` capability alone: metadata advertises template \
+             support, but the live probe is the authoritative check. Run with --verbose to \
+             inspect the exact request and raw response.",
+        );
+    } else if test.error_kind.as_deref() == Some("model_declined") {
+        f = f.remediation_step(
+            "The model replied with prose and ignored the tool. Use a tool-tuned model/tag and \
+             verify its template; re-run `agentfit test --verbose` for the raw exchange.",
+        );
     } else if !test.tool_call_produced {
         f = f.remediation_step(
-            "The model returned no tool call. Use a tool-capable model/tag and verify its \
+            "The model returned no native tool call. Use a tool-capable model/tag and verify its \
              Ollama template supports tools; this does not prove OpenCode runtime compatibility.",
         );
     } else if !test.name_matches {

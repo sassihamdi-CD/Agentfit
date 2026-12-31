@@ -3,6 +3,7 @@
 //! Rules are pure-ish functions over collected facts. They never mutate
 //! configuration; repair planning lives in [`crate::fix`].
 
+pub mod context;
 pub mod evidence;
 pub mod limits;
 pub mod provider;
@@ -25,6 +26,7 @@ pub fn run_rules(
 
     findings.extend(system::check_installation(config));
     findings.extend(system::check_ollama(ollama));
+    findings.extend(context::context_allocation_findings(ollama));
     findings.extend(system::check_memory(env, ollama));
     findings.extend(provider::check_providers(config, ollama));
     findings.extend(system::check_compaction(config, ollama));

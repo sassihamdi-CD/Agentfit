@@ -1,0 +1,11 @@
+{
+  "model": "demo-coder:7b",
+  "message": {
+    "role": "assistant",
+    "content": "I will now call the function with the required arguments but I need more tokens to finish the"
+  },
+  "done": true,
+  "done_reason": "length",
+  "prompt_eval_count": 220,
+  "eval_count": 256
+}

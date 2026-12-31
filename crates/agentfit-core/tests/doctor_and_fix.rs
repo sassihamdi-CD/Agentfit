@@ -38,6 +38,7 @@ async fn doctor_for(config: &Path, url: &str) -> DoctorReport {
         test_model: None,
         request_timeout_secs: 5,
         tool_timeout_secs: 30,
+        verbose: false,
         cwd: home.clone(),
         home: home.clone(),
         config_dir: Some(home.join("opencode-config")),

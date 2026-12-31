@@ -13,6 +13,7 @@ pub mod identity;
 pub mod model;
 pub mod ollama;
 pub mod opencode;
+pub mod redact;
 pub mod report;
 pub mod testing;
 

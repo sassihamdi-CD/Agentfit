@@ -27,6 +27,9 @@ pub enum OllamaError {
 
     #[error("Ollama API error: {0}")]
     Api(String),
+
+    #[error("failed to decode Ollama response: {0}")]
+    Decode(#[from] serde_json::Error),
 }
 
 impl OllamaError {
@@ -39,6 +42,7 @@ impl OllamaError {
             OllamaError::Http(_) => "http",
             OllamaError::Status { .. } => "http_status",
             OllamaError::Api(_) => "api_error",
+            OllamaError::Decode(_) => "decode",
         }
     }
 }
@@ -175,27 +179,31 @@ impl OllamaClient {
         Self::decode(resp).await
     }
 
+    fn status_error(status: reqwest::StatusCode, text: String) -> OllamaError {
+        let message = serde_json::from_str::<serde_json::Value>(&text)
+            .ok()
+            .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
+            .unwrap_or_else(|| {
+                let trimmed = text.trim();
+                if trimmed.is_empty() {
+                    format!("HTTP {}", status.as_u16())
+                } else if trimmed.len() > 500 {
+                    format!("{}…", &trimmed[..500])
+                } else {
+                    trimmed.to_string()
+                }
+            });
+        OllamaError::Status {
+            status: status.as_u16(),
+            message,
+        }
+    }
+
     async fn decode<T: DeserializeOwned>(resp: reqwest::Response) -> Result<T, OllamaError> {
         let status = resp.status();
         if !status.is_success() {
             let text = resp.text().await.unwrap_or_default();
-            let message = serde_json::from_str::<serde_json::Value>(&text)
-                .ok()
-                .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
-                .unwrap_or_else(|| {
-                    let trimmed = text.trim();
-                    if trimmed.is_empty() {
-                        format!("HTTP {}", status.as_u16())
-                    } else if trimmed.len() > 500 {
-                        format!("{}…", &trimmed[..500])
-                    } else {
-                        trimmed.to_string()
-                    }
-                });
-            return Err(OllamaError::Status {
-                status: status.as_u16(),
-                message,
-            });
+            return Err(Self::status_error(status, text));
         }
         let value = resp.json::<T>().await?;
         Ok(value)
@@ -224,6 +232,29 @@ impl OllamaClient {
         timeout: Duration,
     ) -> Result<ChatResponse, OllamaError> {
         self.post_json("/api/chat", request, timeout).await
+    }
+
+    /// Like [`OllamaClient::chat`] but also returns the raw response body,
+    /// used by the verbose diagnostic mode.
+    pub async fn chat_raw(
+        &self,
+        request: &ChatRequest,
+        timeout: Duration,
+    ) -> Result<(ChatResponse, String), OllamaError> {
+        let resp = self
+            .http
+            .post(self.url("/api/chat"))
+            .json(request)
+            .timeout(timeout)
+            .send()
+            .await?;
+        let status = resp.status();
+        let text = resp.text().await?;
+        if !status.is_success() {
+            return Err(Self::status_error(status, text));
+        }
+        let parsed = serde_json::from_str::<ChatResponse>(&text)?;
+        Ok((parsed, text))
     }
 }
 

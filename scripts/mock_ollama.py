@@ -80,6 +80,14 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(self.delay)
             if self.scenario == "no-tool":
                 self._send(200, self._fixture("chat-no-tool.json"))
+            elif self.scenario == "declined":
+                self._send(200, self._fixture("chat-declined.json"))
+            elif self.scenario == "empty":
+                self._send(200, self._fixture("chat-empty.json"))
+            elif self.scenario == "length":
+                self._send(200, self._fixture("chat-length.json"))
+            elif self.scenario == "content-call":
+                self._send(200, self._fixture("chat-content-tool-call.json"))
             elif self.scenario == "wrong-name":
                 self._send(200, self._fixture("chat-wrong-name.json"))
             elif self.scenario == "malformed":
@@ -117,7 +125,17 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument(
         "--scenario",
-        choices=["tool", "no-tool", "wrong-name", "malformed", "error"],
+        choices=[
+            "tool",
+            "no-tool",
+            "wrong-name",
+            "malformed",
+            "content-call",
+            "declined",
+            "empty",
+            "length",
+            "error",
+        ],
         default="tool",
     )
     parser.add_argument("--delay", type=float, default=0.0, help="delay /api/chat responses (s)")

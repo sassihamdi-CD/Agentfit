@@ -430,6 +430,40 @@ fn render_ollama(o: &mut String, r: &DoctorReport) {
         if !caps.is_empty() {
             o.push_str(&format!("     {}\n", caps.trim_start()));
         }
+        if let Some(ctx) = &m.context {
+            let running = ctx
+                .running_context
+                .map(|v| v.to_string())
+                .unwrap_or_else(|| "not loaded".to_string());
+            let assessment = match ctx.increase_assessment {
+                crate::ollama::types::ContextIncreaseAssessment::ProbablySafe => {
+                    "increase looks probably safe (RAM headroom)"
+                }
+                crate::ollama::types::ContextIncreaseAssessment::Uncertain => {
+                    "increase safety uncertain (GPU/VRAM or evidence gap)"
+                }
+                crate::ollama::types::ContextIncreaseAssessment::MemoryConstrained => {
+                    "increase likely memory constrained"
+                }
+                crate::ollama::types::ContextIncreaseAssessment::NotApplicable => {
+                    "already at native window"
+                }
+            };
+            o.push_str(&format!(
+                "     context: native={} modelfile_num_ctx={} running={} [{}]\n",
+                opt_u64(ctx.native_context),
+                opt_u64(ctx.modelfile_num_ctx),
+                running,
+                ctx.allocation_source
+            ));
+            if let Some(extra) = ctx.extra_kv_bytes_to_native_fp16 {
+                o.push_str(&format!(
+                    "     KV cache: ~{} B/token fp16; extra ~{} to native — {assessment}\n",
+                    ctx.kv_bytes_per_token_fp16.unwrap_or(0),
+                    format_bytes(extra)
+                ));
+            }
+        }
         if let Some(err) = &m.show_error {
             o.push_str(&format!("     /api/show error: {err}\n"));
         }
@@ -466,12 +500,22 @@ fn render_tool_test(o: &mut String, t: &ToolTestReport) {
     o.push_str(&format!("Endpoint: {}\n", t.endpoint));
     o.push_str(&format!(
         "Result:   {}\n",
-        if t.ok { "PASS" } else { "FAIL" }
+        if t.ok {
+            "PASS (native tool_calls)"
+        } else {
+            "FAIL"
+        }
     ));
     o.push_str(&format!(
-        "Tool call produced: {}; name matches: {}; arguments valid JSON: {}; required args present: {}\n",
+        "Native tool_calls: {}; name matches: {}; arguments valid JSON: {}; required args present: {}\n",
         t.tool_call_produced, t.name_matches, t.arguments_valid_json, t.required_arguments_present
     ));
+    if let Some(reason) = &t.done_reason {
+        o.push_str(&format!("Ollama done_reason: {reason}\n"));
+    }
+    if let Some(tokens) = t.completion_tokens {
+        o.push_str(&format!("Completion tokens: {tokens}\n"));
+    }
     if let Some(name) = &t.function_name_actual {
         o.push_str(&format!(
             "Function name returned: {name} (expected {})\n",
@@ -487,14 +531,49 @@ fn render_tool_test(o: &mut String, t: &ToolTestReport) {
             t.missing_arguments.join(", ")
         ));
     }
+
+    if let Some(cc) = &t.content_encoded_call {
+        o.push_str(&format!(
+            "Content-encoded call: DETECTED in message.content (format: {})\n",
+            cc.format
+        ));
+        if let Some(name) = &cc.name {
+            o.push_str(&format!("  embedded name: {name}\n"));
+        }
+        if let Some(args) = &cc.arguments {
+            o.push_str(&format!("  embedded arguments: {args}\n"));
+        }
+        o.push_str(&format!("  {}\n", cc.explanation));
+    } else if let Some(content) = &t.message_content {
+        let single: String = content.chars().take(300).collect();
+        if !single.trim().is_empty() {
+            o.push_str(&format!("Assistant content: {single:?}\n"));
+        }
+    }
+
     if t.timed_out {
         o.push_str("Timed out.\n");
     }
+    if let Some(kind) = &t.error_kind {
+        o.push_str(&format!("Classification: {kind}\n"));
+    }
     if let Some(err) = &t.error_message {
-        o.push_str(&format!("Error: {err}\n"));
+        o.push_str(&wrap(err, 96, "  ", "  "));
+        o.push('\n');
     }
     o.push_str(&format!("Duration: {} ms\n", t.duration_ms));
     o.push_str(&format!("Scope: {}\n", t.scope_notice));
+
+    if let Some(req) = &t.raw_request {
+        o.push_str("\n--- raw request (verbose, redacted) ---\n");
+        o.push_str(req);
+        o.push('\n');
+    }
+    if let Some(resp) = &t.raw_response {
+        o.push_str("\n--- raw response (verbose, redacted) ---\n");
+        o.push_str(resp);
+        o.push('\n');
+    }
 }
 
 fn severity_tag(s: Severity) -> &'static str {

@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use chrono::Utc;
 
+use crate::diagnose::context::enrich_report_context;
 use crate::diagnose::evidence::sent_model_name;
 use crate::diagnose::run_rules;
 use crate::diagnose::toolcall::run_tool_test;
@@ -33,6 +34,8 @@ pub struct DoctorRequest {
     pub test_model: Option<String>,
     pub request_timeout_secs: u64,
     pub tool_timeout_secs: u64,
+    /// Include redacted raw request/response in the tool probe report.
+    pub verbose: bool,
     pub cwd: PathBuf,
     pub home: PathBuf,
     pub config_dir: Option<PathBuf>,
@@ -61,6 +64,7 @@ impl DoctorRequest {
             test_model: None,
             request_timeout_secs: 10,
             tool_timeout_secs: 120,
+            verbose: false,
             cwd,
             home,
             config_dir,
@@ -175,12 +179,13 @@ pub async fn run_doctor(request: DoctorRequest) -> Result<DoctorReport, EngineEr
     let client = OllamaClient::new(&ollama_url, Duration::from_secs(5))
         .map_err(|e| EngineError::InvalidUrl(e.to_string()))?;
 
-    let ollama = collect_report(
+    let mut ollama = collect_report(
         &client,
         Duration::from_secs(request.request_timeout_secs),
         Duration::from_secs(request.request_timeout_secs.max(20)),
     )
     .await;
+    enrich_report_context(&mut ollama, &environment);
 
     let mut notices = vec![
         "All diagnostics run locally; AgentFit sends no telemetry and uploads no data.".to_string(),
@@ -195,6 +200,7 @@ pub async fn run_doctor(request: DoctorRequest) -> Result<DoctorReport, EngineEr
                     &model,
                     Duration::from_secs(request.tool_timeout_secs),
                     Duration::from_secs(request.request_timeout_secs.max(20)),
+                    request.verbose,
                 )
                 .await,
             ),
@@ -234,6 +240,7 @@ pub async fn run_test_command(
     model: &str,
     ollama_url: Option<&str>,
     timeout_secs: u64,
+    verbose: bool,
 ) -> Result<ToolTestReport, EngineError> {
     let url = resolve_base_url(ollama_url).map_err(|e| EngineError::InvalidUrl(e.to_string()))?;
     let client = OllamaClient::new(&url, Duration::from_secs(5))
@@ -243,6 +250,7 @@ pub async fn run_test_command(
         model,
         Duration::from_secs(timeout_secs),
         Duration::from_secs(20),
+        verbose,
     )
     .await)
 }

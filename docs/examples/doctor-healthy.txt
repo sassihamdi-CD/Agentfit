@@ -1,11 +1,11 @@
-AgentFit v0.1.0 — local agent configuration doctor
-Generated: 2026-12-30T23:31:03Z
+AgentFit v0.1.1 — local agent configuration doctor
+Generated: 2026-12-31T01:22:44Z
 ────────────────────────────────────────────────────────────────────────
 
 == Environment ==
 OS:       linux 24.04 (x86_64)
 CPU:      12 logical cores, 6 physical
-Memory:   15.0 GiB total, 4.9 GiB available
+Memory:   15.0 GiB total, 8.5 GiB available
 
 == OpenCode ==
 Installed: opencode v2.6.7 (/tmp/opencode/agentfit-demo/bin/opencode)
@@ -32,13 +32,15 @@ Status: reachable (version 0.40.26-agentfit-fixture) at http://127.0.0.1:11500
 Installed models (2):
   • demo-coder:7b  (7B Q4_K_M demoarch)  native_ctx=32768 num_ctx=8192
      caps=[completion,tools]
+     context: native=32768 modelfile_num_ctx=8192 running=8192 [modelfile_num_ctx]
   • demo-small:latest  (1.5B Q4_0 demosmall)  native_ctx=8192 num_ctx=4096
      caps=[completion]
+     context: native=8192 modelfile_num_ctx=4096 running=4096 [modelfile_num_ctx]
 Running models (2):
   • demo-coder:7b  allocated_ctx=8192 (api_ps_context_length) vram=3.9 GiB
   • demo-small:latest  allocated_ctx=4096 (api_ps_context_length) vram=1.0 GiB
 
-== Findings (1) ==
+== Findings (3) ==
 
 [LOW] CTX_SMALL_FOR_AGENTIC — Small context budget for an agentic coding workflow
   limit.context is only 8192 for a tool-capable model. Coding agents accumulate file contents,
@@ -60,10 +62,64 @@ Running models (2):
     1. Check actual memory/VRAM headroom and the model's native window, then consider a larger
        num_ctx and matching limit.context if the hardware supports it.
 
+[INFO] OLLAMA_CONTEXT_ALLOCATION — Ollama allocates less context than the model's native window
+  demo-coder:7b: native 32768 tokens but the live allocation is 8192 tokens. demo-coder:7b
+  reports a native context window of 32768 tokens. Its Modelfile/parameters set num_ctx=8192.
+  The live /api/ps allocation is 8192 tokens (source: modelfile_num_ctx).
+  evidence:
+    {
+      "allocation_source": "modelfile_num_ctx",
+      "extra_kv_bytes_to_native_fp16": null,
+      "increase_assessment": "uncertain (GPU/VRAM or evidence gap)",
+      "increase_reasons": [
+        "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+      ],
+      "kv_bytes_per_token_fp16": null,
+      "model": "demo-coder:7b",
+      "modelfile_num_ctx": 8192,
+      "native_context": 32768,
+      "running_context": 8192,
+      "size_vram_bytes": 4200000000,
+      "system_available_memory_bytes": 9107259392
+    }
+  remediation:
+    1. AgentFit does not change Ollama settings. To raise the allocation durably, create a
+       custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass
+       `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to
+       confirm the new /api/ps context.
+    2. Architecture KV parameters are incomplete; memory cost cannot be estimated.
+
+[INFO] OLLAMA_CONTEXT_ALLOCATION — Ollama allocates less context than the model's native window
+  demo-small:latest: native 8192 tokens but the live allocation is 4096 tokens.
+  demo-small:latest reports a native context window of 8192 tokens. Its Modelfile/parameters set
+  num_ctx=4096. The live /api/ps allocation is 4096 tokens (source: modelfile_num_ctx).
+  evidence:
+    {
+      "allocation_source": "modelfile_num_ctx",
+      "extra_kv_bytes_to_native_fp16": null,
+      "increase_assessment": "uncertain (GPU/VRAM or evidence gap)",
+      "increase_reasons": [
+        "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+      ],
+      "kv_bytes_per_token_fp16": null,
+      "model": "demo-small:latest",
+      "modelfile_num_ctx": 4096,
+      "native_context": 8192,
+      "running_context": 4096,
+      "size_vram_bytes": 1100000000,
+      "system_available_memory_bytes": 9107259392
+    }
+  remediation:
+    1. AgentFit does not change Ollama settings. To raise the allocation durably, create a
+       custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass
+       `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to
+       confirm the new /api/ps context.
+    2. Architecture KV parameters are incomplete; memory cost cannot be estimated.
+
 == Notices ==
   • All diagnostics run locally; AgentFit sends no telemetry and uploads no data.
   • Ollama endpoint: http://127.0.0.1:11500 (source: explicit --ollama-url).
 
 == Summary ==
-0 critical, 0 high, 0 medium, 1 low, 0 info; 0 fixable finding(s); status: warnings
+0 critical, 0 high, 0 medium, 1 low, 2 info; 0 fixable finding(s); status: warnings
 No configuration was modified by `doctor`.

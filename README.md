@@ -123,6 +123,20 @@ It never executes the function or any system command. It tests **direct Ollama
 capability only** — not the OpenCode provider adapter or end-to-end agent
 runtime compatibility. This boundary is printed in every test report.
 
+`--verbose` adds the redacted exact request and raw model response. Failures
+are classified by cause: transport/HTTP/timeout, malformed arguments, wrong
+function name, `model_declined` (prose answer), `empty_response`, `truncated`,
+or **`tool_call_in_content`** — the model understood the tool but serialized
+the call into `message.content` instead of the native `tool_calls` channel (a
+template-adherence problem seen on small tags such as qwen2.5-coder:3b).
+Metadata `tools` support alone is never treated as proof of reliable agentic
+tool calling. See [`docs/INVESTIGATION-v0.1.1.md`](docs/INVESTIGATION-v0.1.1.md).
+
+`doctor` also explains each model's context allocation: native window vs
+Modelfile `num_ctx` vs the live `/api/ps` allocation, an fp16 KV-cache memory
+estimate, and whether raising the context looks probably-safe, uncertain or
+memory-constrained. AgentFit never changes `num_ctx` or Ollama settings.
+
 ### `agentfit fix`
 
 - `--dry-run` (also the default when no mode flag is given): computes the exact
