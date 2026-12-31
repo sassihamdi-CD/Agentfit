@@ -1,10 +1,12 @@
 //! AgentFit CLI — local Ollama + OpenCode configuration doctor.
 
+mod tui;
+
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, CommandFactory, Parser, Subcommand};
 
 use agentfit_core::fix::{apply_plan, build_plan};
 use agentfit_core::report::json as jreport;
@@ -28,7 +30,7 @@ const EXIT_ERROR: u8 = 1;
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Args, Debug)]
@@ -304,8 +306,25 @@ fn confirm_interactive(plan: &agentfit_core::fix::FixPlan) -> bool {
 async fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
-        Command::Doctor(args) => run_doctor_cmd(args).await,
-        Command::Test(args) => run_test_cmd(args).await,
-        Command::Fix(args) => run_fix_cmd(args).await,
+        Some(Command::Doctor(args)) => run_doctor_cmd(args).await,
+        Some(Command::Test(args)) => run_test_cmd(args).await,
+        Some(Command::Fix(args)) => run_fix_cmd(args).await,
+        None => {
+            if tui::is_interactive() {
+                match tui::run() {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(e) => {
+                        eprintln!("agentfit interactive error: {e}");
+                        ExitCode::from(EXIT_ERROR)
+                    }
+                }
+            } else {
+                // Piped/CI invocation: never enter raw mode or the alt screen.
+                // Print standard help so existing automation stays safe.
+                let _ = Cli::command().print_help();
+                println!();
+                ExitCode::SUCCESS
+            }
+        }
     }
 }

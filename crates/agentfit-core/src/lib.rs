@@ -13,9 +13,13 @@ pub mod identity;
 pub mod model;
 pub mod ollama;
 pub mod opencode;
+pub mod progress;
 pub mod redact;
 pub mod report;
 pub mod testing;
 
-pub use engine::{DoctorRequest, EngineError, run_doctor, run_test_command};
+pub use engine::{
+    DoctorRequest, EngineError, run_doctor, run_doctor_with_progress, run_test_command,
+};
 pub use model::{DoctorReport, Finding, SCHEMA_VERSION, Severity};
+pub use progress::{Progress, Stage};

@@ -1,0 +1,44 @@
+ AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌ Safe repair recommendations (1) · Enter preview ─────────────────────────────────────────────────────────────────────────────────┐
+│ INPUT_LIMIT_MISSING /provider/ollama/models/gpt-oss:20b-8k/limit/input                                                           │
+│   <unset> → 6144  (derived from existing limits)  in /home/developer/.config/opencode/opencode.json                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ select   Enter preview   Esc back

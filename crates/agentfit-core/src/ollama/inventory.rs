@@ -16,11 +16,29 @@ pub async fn collect_report(
     request_timeout: Duration,
     show_timeout: Duration,
 ) -> OllamaReport {
+    collect_report_with_progress(client, request_timeout, show_timeout, None).await
+}
+
+/// Progress-aware variant used by interactive front-ends.
+pub async fn collect_report_with_progress(
+    client: &OllamaClient,
+    request_timeout: Duration,
+    show_timeout: Duration,
+    progress: Option<&dyn crate::progress::Progress>,
+) -> OllamaReport {
+    use crate::progress::Stage;
+    let emit = |stage: Stage| {
+        if let Some(p) = progress {
+            p.stage(stage);
+        }
+    };
+
     let base_url = client.base_url().to_string();
     let mut errors = Vec::new();
     let mut answered = false;
 
     // Version is the lightest reachability probe.
+    emit(Stage::OllamaVersion);
     let version = match client.version(request_timeout).await {
         Ok(v) => {
             answered = true;
@@ -32,6 +50,8 @@ pub async fn collect_report(
         }
     };
 
+    // Installed model list.
+    emit(Stage::InstalledModels);
     let mut tags_available = false;
     let tags = match client.tags(request_timeout).await {
         Ok(t) => {
@@ -45,39 +65,12 @@ pub async fn collect_report(
         }
     };
 
-    let running = match client.ps(request_timeout).await {
-        Ok(p) => {
-            answered = true;
-            p.models
-                .into_iter()
-                .map(|m| OllamaRunningReport {
-                    name: m.name,
-                    size_vram_bytes: m.size_vram,
-                    expires_at: m.expires_at,
-                    allocated_context: m.context_length,
-                    context_source: if m.context_length.is_some() {
-                        "api_ps_context_length".to_string()
-                    } else {
-                        "unavailable".to_string()
-                    },
-                })
-                .collect()
-        }
-        Err(e) => {
-            errors.push(format!("/api/ps: {} ({})", e, e.kind()));
-            Vec::new()
-        }
-    };
-
-    // A server that answers with an HTTP error still counts as reachable;
-    // only connect/timeout failures on every endpoint leave it false.
-    let reachable = answered
-        || errors
-            .iter()
-            .any(|e| e.contains("http_status") || e.contains("api_error") || e.contains("decode"));
-
+    // Per-model metadata (native context, capabilities, Modelfile num_ctx).
     let mut models = Vec::with_capacity(tags.len());
     for tag in tags {
+        if let Some(p) = progress {
+            p.detail(format!("Inspecting {} metadata", tag.name));
+        }
         let mut report = OllamaModelReport {
             name: tag.name.clone(),
             digest: tag.digest,
@@ -121,6 +114,39 @@ pub async fn collect_report(
         }
         models.push(report);
     }
+
+    // Running models and their allocated context.
+    emit(Stage::RunningContext);
+    let running = match client.ps(request_timeout).await {
+        Ok(p) => {
+            answered = true;
+            p.models
+                .into_iter()
+                .map(|m| OllamaRunningReport {
+                    name: m.name,
+                    size_vram_bytes: m.size_vram,
+                    expires_at: m.expires_at,
+                    allocated_context: m.context_length,
+                    context_source: if m.context_length.is_some() {
+                        "api_ps_context_length".to_string()
+                    } else {
+                        "unavailable".to_string()
+                    },
+                })
+                .collect()
+        }
+        Err(e) => {
+            errors.push(format!("/api/ps: {} ({})", e, e.kind()));
+            Vec::new()
+        }
+    };
+
+    // A server that answers with an HTTP error still counts as reachable;
+    // only connect/timeout failures on every endpoint leave it false.
+    let reachable = answered
+        || errors
+            .iter()
+            .any(|e| e.contains("http_status") || e.contains("api_error") || e.contains("decode"));
 
     OllamaReport {
         reachable,

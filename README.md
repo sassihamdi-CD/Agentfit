@@ -94,6 +94,55 @@ agentfit doctor --config ./opencode.jsonc
 
 ---
 
+## Interactive terminal app
+
+Running `agentfit` with no subcommand on a real terminal launches the
+Ratatui interface — no commands to memorize:
+
+```text
+AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR
+
+  > Run full diagnosis
+    Test model tool-calling
+    Inspect Ollama models and runtime
+    Inspect OpenCode configuration
+    Review diagnostic report
+    Review and apply recommended fixes
+    About AgentFit
+    Exit
+```
+
+- **↑/↓ or j/k** move, **Enter** selects, **Esc** goes back, **q** backs out /
+  quits, **Ctrl+C** always restores the terminal and exits.
+- The diagnosis screen shows the nine real engine stages with a spinner and
+  detail line (no fake percentages). Work runs on background worker threads,
+  so keyboard input stays responsive.
+- The dashboard summarizes critical/high/warning/fixable counts; open a
+  finding for plain-English *what / why / next*.
+- **Review report** is a scrollable, human-readable report (no raw JSON);
+  press **e** to export a Markdown report to a path you confirm.
+- **Models** lists installed/running models with context facts; **Enter/t**
+  runs the native tool-call probe and explains each outcome (genuine native
+  call vs JSON-in-content vs decline / empty / truncated / malformed).
+- **Fixes** lists recommendations, previews the exact diff, then requires
+  **y** confirmation before the existing backup → validate → rollback engine
+  applies anything.
+
+The UI is presentation/orchestration only — it calls the same
+`agentfit-core` functions as the CLI and contains no duplicate diagnostic
+logic. Screenshots of the seven main screens are in
+[`docs/screenshots/`](docs/screenshots/).
+
+**No-color / minimal terminals:** set `NO_COLOR` (or `AGENTFIT_NO_COLOR`) to
+remove color and `AGENTFIT_ASCII=1` for ASCII-only glyphs. The interface
+adapts to narrow widths and terminal resize.
+
+**Non-interactive safety:** if stdin or stdout is piped (CI, scripts), bare
+`agentfit` prints standard help and exits `0` instead of entering raw mode or
+the alternate screen. All subcommands remain fully scriptable.
+
+---
+
 ## Commands
 
 ### `agentfit doctor`

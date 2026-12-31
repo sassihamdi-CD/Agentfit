@@ -4,6 +4,53 @@ All notable changes to AgentFit are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project follows
 semantic versioning while pre-1.0 (`0.x` may change the additive JSON schema).
 
+## [0.2.0] — 2026-12-31
+
+Interactive terminal application (Ratatui + Crossterm) while preserving the
+full command-line interface and the diagnostic engine. No new diagnostic
+logic was added to the UI; it orchestrates the existing core API.
+
+### Added
+
+- **Interactive TUI** when running `agentfit` on a real TTY:
+  - Branded header/footer with context-sensitive key hints, dark-terminal
+    palette and explicit ASCII / `NO_COLOR` / `AGENTFIT_ASCII` fallbacks.
+  - Eight-item main menu (diagnosis, tool test, Ollama inspection, OpenCode
+    inspection, report, fixes, about, exit) with wrap-around navigation.
+  - Guided diagnosis screen with the nine real stages driven by a new core
+    progress sink (`agentfit_core::progress::{Stage, Progress}`); no invented
+    percentages.
+  - Results dashboard with critical/high/warning/fixable cards and a
+    navigable findings list with plain-English detail (what / why / next).
+  - Scrollable plain-language report viewer (no raw JSON in the normal view)
+    with Markdown export to a user-entered path.
+  - Ollama model/runtime inspector and an interactive model picker that runs
+    the existing native tool-call probe, with result classification
+    explanations (native call vs content-encoded JSON vs decline / empty /
+    truncated / malformed).
+  - Safe repair workflow: recommendation list → exact diff preview →
+    confirmation → existing backup/validate/rollback engine → result screen.
+  - About screen, toasts, modals, resize handling and narrow-width layouts.
+- **Responsive worker model:** diagnosis/test/apply run on short-lived worker
+  threads with their own Tokio runtimes and a bounded channel; keyboard input
+  is never blocked. Terminal is restored on exit and on panic; Ctrl+C handled.
+- **Non-TTY safety:** with no subcommand and piped stdin/stdout, AgentFit
+  prints standard help and exits 0 instead of entering raw/alternate-screen
+  mode. All existing subcommands and exit codes are unchanged.
+- Core: `run_doctor_with_progress`, staged Ollama collection and a split
+  configuration load/analyze pipeline (behavior-preserving).
+- 27 new TUI/state/render tests (menu/keys/transitions, TestBackend renders
+  at 132×44 and 42×12, empty states, worker failures, repair confirm/failure,
+  export input) plus a non-TTY CLI test. Total **134 tests passing**.
+- `docs/screenshots/` real tmux captures of the seven main screens.
+
+### Notes
+
+- The TUI is presentation/orchestration only; all rules, context math,
+  repair safety and JSON schema remain in `agentfit-core`.
+- No new third-party runtime dependencies beyond `ratatui` and `crossterm`
+  (the existing Tokio runtime is reused by workers).
+
 ## [0.1.2] — 2026-12-31
 
 Correctness and release hardening. No new product features or dependencies.

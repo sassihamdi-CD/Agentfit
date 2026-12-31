@@ -1,0 +1,44 @@
+ AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌ AgentFit ──────────────────────────────────────────────────────┐┌ Details ───────────────────────────────────────────────────────┐
+│ > Run full diagnosis                                           ││Run full diagnosis                                              │
+│   Test model tool-calling                                      ││                                                                │
+│   Inspect Ollama models and runtime                            ││Environment, Ollama, OpenCode and findings                      │
+│   Inspect OpenCode configuration                               ││                                                                │
+│   Review diagnostic report                                     ││No diagnosis yet.                                               │
+│   Review and apply recommended fixes                           ││Choose “Run full diagnosis” to begin.                           │
+│   About AgentFit                                               ││                                                                │
+│   Exit                                                         ││Everything runs locally. No telemetry.                          │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+│                                                                ││                                                                │
+└────────────────────────────────────────────────────────────────┘└────────────────────────────────────────────────────────────────┘
+ ↑↓/jk move   Enter select   q quit

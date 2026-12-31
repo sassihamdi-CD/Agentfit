@@ -12,9 +12,9 @@ use crate::diagnose::toolcall::run_tool_test;
 use crate::env_detect::detect_environment;
 use crate::model::{DoctorReport, SCHEMA_VERSION};
 use crate::ollama::client::{OllamaClient, normalize_base_url, resolve_base_url};
-use crate::ollama::inventory::collect_report;
+use crate::ollama::inventory::collect_report_with_progress;
 use crate::ollama::types::ToolTestReport;
-use crate::opencode::config::analyze;
+use crate::opencode::config::{analyze_loaded, load_configuration};
 use crate::opencode::paths::detect_installation;
 
 /// Fatal engine setup error (diagnostic findings are NOT errors).
@@ -165,10 +165,34 @@ fn choose_tool_model(
     Some(default.model.clone())
 }
 
-/// Run the full doctor flow.
+/// Run the full doctor flow without progress events (CLI/automation).
 pub async fn run_doctor(request: DoctorRequest) -> Result<DoctorReport, EngineError> {
+    run_doctor_inner(request, None).await
+}
+
+/// Run the doctor flow while emitting real stage transitions to a sink (TUI).
+pub async fn run_doctor_with_progress(
+    request: DoctorRequest,
+    progress: std::sync::Arc<dyn crate::progress::Progress>,
+) -> Result<DoctorReport, EngineError> {
+    run_doctor_inner(request, Some(progress)).await
+}
+
+async fn run_doctor_inner(
+    request: DoctorRequest,
+    progress: Option<std::sync::Arc<dyn crate::progress::Progress>>,
+) -> Result<DoctorReport, EngineError> {
+    use crate::progress::Stage;
+    let emit = |stage: Stage| {
+        if let Some(p) = &progress {
+            p.stage(stage);
+        }
+    };
+
+    emit(Stage::Environment);
     let environment = detect_environment();
 
+    emit(Stage::OpenCodeInstall);
     let install = detect_installation(
         &request.home,
         &request.cwd,
@@ -178,16 +202,23 @@ pub async fn run_doctor(request: DoctorRequest) -> Result<DoctorReport, EngineEr
         request.opencode_config.as_deref(),
     )
     .await;
-    let opencode = analyze(&install);
+
+    emit(Stage::ConfigLayers);
+    let loaded = load_configuration(&install);
+    emit(Stage::Compatibility);
+    let opencode = analyze_loaded(&install, loaded);
 
     let (ollama_url, url_source) = choose_ollama_url(request.ollama_url.as_deref(), &opencode)?;
     let client = OllamaClient::new(&ollama_url, Duration::from_secs(5))
         .map_err(|e| EngineError::InvalidUrl(e.to_string()))?;
 
-    let mut ollama = collect_report(
+    // Version / installed models / running-context stages are emitted from the
+    // collector itself so they reflect real network phases.
+    let mut ollama = collect_report_with_progress(
         &client,
         Duration::from_secs(request.request_timeout_secs),
         Duration::from_secs(request.request_timeout_secs.max(20)),
+        progress.as_deref(),
     )
     .await;
     enrich_report_context(&mut ollama, &environment);
@@ -222,9 +253,11 @@ pub async fn run_doctor(request: DoctorRequest) -> Result<DoctorReport, EngineEr
         None
     };
 
+    emit(Stage::Problems);
     let findings = run_rules(&environment, &opencode, &ollama, tool_test.as_ref());
     let summary = DoctorReport::summarize(&findings);
 
+    emit(Stage::Report);
     Ok(DoctorReport {
         schema_version: SCHEMA_VERSION.to_string(),
         agentfit_version: env!("CARGO_PKG_VERSION").to_string(),

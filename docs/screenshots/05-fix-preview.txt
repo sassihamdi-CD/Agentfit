@@ -1,0 +1,44 @@
+ AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌  Fix preview · a apply · Esc back  ──────────────────────────────────────────────────────────────────────────────────────────────┐
+│INPUT_LIMIT_MISSING — /provider/ollama/models/gpt-oss:20b-8k/limit/input                                                          │
+│input: <unset> → 6144 (basis: derived from existing limits)                                                                       │
+│Note: Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a separ│
+│File: /home/developer/.config/opencode/opencode.json                                                                                  │
+│                                                                                                                                  │
+│Exact diff (all changes for this file are applied together):                                                                      │
+│@@ -188,7 +188,8 @@                                                                                                               │
+│           "tools": true,                                                                                                         │
+│           "limit": {                                                                                                             │
+│             "context": 8192,                                                                                                     │
+│-            "output": 2048                                                                                                       │
+│+            "output": 2048,                                                                                                      │
+│+            "input": 6144                                                                                                        │
+│           }                                                                                                                      │
+│         }                                                                                                                        │
+│       }                                                                                                                          │
+│                                                                                                                                  │
+│Press 'a' to review and apply all safe changes with an automatic timestamped backup.                                              │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ scroll diff   a apply…   Esc back

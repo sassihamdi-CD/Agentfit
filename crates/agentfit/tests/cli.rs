@@ -286,3 +286,25 @@ async fn test_command_classifies_content_encoded_call() {
         "the model understood the tool even though the channel was wrong"
     );
 }
+
+#[test]
+fn no_subcommand_non_tty_prints_help_without_alt_screen() {
+    // Command::output captures pipes, so stdin/stdout are not a TTY: the TUI
+    // must never launch and the process must stay automation-friendly.
+    let output = base_command().output().unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("doctor"),
+        "help should list doctor: {stdout}"
+    );
+    assert!(stdout.contains("fix"), "help should list fix");
+    assert!(
+        !stdout.contains("\u{1b}[?1049h"),
+        "must not enter the alternate screen"
+    );
+    assert!(
+        !stdout.contains("AGENTFIT LOCAL AI"),
+        "interactive banner must not render in non-TTY help"
+    );
+}

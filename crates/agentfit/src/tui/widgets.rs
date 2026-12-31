@@ -1,0 +1,231 @@
+//! Reusable terminal chrome and rendering helpers.
+
+use ratatui::prelude::*;
+use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
+
+use super::app::{App, Screen};
+use super::report::{PBlock, Tone};
+use super::theme::Theme;
+
+/// Word-wrap `text` to at most `width` columns (ASCII-safe, counts chars).
+pub fn wrap_words(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(12);
+    let mut out = Vec::new();
+    for paragraph in text.split('\n') {
+        if paragraph.is_empty() {
+            out.push(String::new());
+            continue;
+        }
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            if line.is_empty() {
+                line.push_str(word);
+            } else if line.chars().count() + 1 + word.chars().count() > width {
+                out.push(std::mem::take(&mut line));
+                line.push_str(word);
+            } else {
+                line.push(' ');
+                line.push_str(word);
+            }
+        }
+        if !line.is_empty() {
+            out.push(line);
+        }
+    }
+    if out.is_empty() {
+        out.push(String::new());
+    }
+    out
+}
+
+fn tone_style(theme: &Theme, tone: Tone) -> Style {
+    match tone {
+        Tone::Normal => theme.styled(theme.text),
+        Tone::Muted => theme.styled(theme.muted),
+        Tone::Good => theme.bold(theme.ok),
+        Tone::Warn => theme.bold(theme.warn),
+        Tone::Bad => theme.bold(theme.error),
+        Tone::Info => theme.styled(theme.info),
+    }
+}
+
+/// Convert the plain report blocks into wrapped Ratatui lines for a width.
+pub fn plain_lines(blocks: &[PBlock], theme: &Theme, width: u16) -> Vec<Line<'static>> {
+    let wrap_width = width.saturating_sub(2) as usize;
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    for block in blocks {
+        match block {
+            PBlock::Title(t) => {
+                lines.push(Line::from(Span::styled(t.clone(), theme.bold(theme.title))));
+                lines.push(Line::from(""));
+            }
+            PBlock::H2(t) => {
+                lines.push(Line::from(""));
+                lines.push(Line::from(Span::styled(
+                    t.clone(),
+                    theme.bold(theme.accent),
+                )));
+                lines.push(Line::from(Span::styled(
+                    "─".repeat(t.chars().count().min(wrap_width)),
+                    theme.styled(theme.border),
+                )));
+            }
+            PBlock::H3(t) => {
+                lines.push(Line::from(Span::styled(t.clone(), theme.bold(theme.text))));
+            }
+            PBlock::Blank => lines.push(Line::from("")),
+            PBlock::Line(pl) => {
+                let indent = "  ".repeat(pl.indent as usize);
+                let content_width = wrap_width.saturating_sub(indent.len()).max(12);
+                let wrapped = wrap_words(&pl.text, content_width);
+                for segment in &wrapped {
+                    lines.push(Line::from(Span::styled(
+                        format!("{indent}{segment}"),
+                        tone_style(theme, pl.tone),
+                    )));
+                }
+            }
+        }
+    }
+    lines
+}
+
+/// Render a titled, bordered, vertically scrollable list of lines.
+pub fn scroll_view(
+    f: &mut Frame,
+    area: Rect,
+    title: &str,
+    lines: Vec<Line<'static>>,
+    scroll: usize,
+    theme: &Theme,
+) {
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme.styled(theme.border))
+        .title(Span::styled(format!(" {title} "), theme.bold(theme.title)));
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+
+    let max_scroll = lines.len().saturating_sub(inner.height as usize);
+    let offset = scroll.min(max_scroll) as u16;
+    let paragraph = Paragraph::new(lines).scroll((offset, 0));
+    f.render_widget(paragraph, inner);
+}
+
+/// Top brand header with a bottom separator.
+pub fn render_header(f: &mut Frame, area: Rect, app: &App) {
+    let theme = &app.theme;
+    let cols = Layout::vertical([Constraint::Length(2), Constraint::Length(1)]).split(area);
+
+    let title = Line::from(vec![
+        Span::styled(" AGENTFIT", theme.bold(theme.title)),
+        Span::styled(
+            "  LOCAL AI CODING ENVIRONMENT DOCTOR",
+            theme.styled(theme.muted),
+        ),
+        Span::styled(
+            format!("  v{}", env!("CARGO_PKG_VERSION")),
+            theme.styled(theme.muted),
+        ),
+    ]);
+    f.render_widget(Paragraph::new(title), cols[0]);
+
+    let rule = "─".repeat(cols[1].width as usize);
+    f.render_widget(
+        Paragraph::new(Line::from(Span::styled(rule, theme.styled(theme.border)))),
+        cols[1],
+    );
+}
+
+/// Footer key hints, truncated to fit narrow terminals.
+pub fn render_footer(f: &mut Frame, area: Rect, app: &App) {
+    let hints = hints_for(app.screen);
+    let mut text = String::from(" ");
+    for (key, action) in hints {
+        text.push_str(key);
+        text.push(' ');
+        text.push_str(action);
+        text.push_str("   ");
+    }
+    let max = area.width as usize;
+    if text.chars().count() > max {
+        let mut truncated: String = text.chars().take(max.saturating_sub(1)).collect();
+        truncated.push('…');
+        text = truncated;
+    }
+    let style = app.theme.styled(app.theme.muted);
+    f.render_widget(Paragraph::new(Line::from(Span::styled(text, style))), area);
+}
+
+/// Context-sensitive footer hints.
+pub fn hints_for(screen: Screen) -> Vec<(&'static str, &'static str)> {
+    match screen {
+        Screen::Menu => vec![("↑↓/jk", "move"), ("Enter", "select"), ("q", "quit")],
+        Screen::Progress => vec![("Esc", "background · back")],
+        Screen::Dashboard => vec![
+            ("↑↓", "findings"),
+            ("Enter", "details"),
+            ("r", "report"),
+            ("f", "fixes"),
+            ("m", "models"),
+            ("t", "test"),
+            ("o", "opencode"),
+            ("Esc", "menu"),
+        ],
+        Screen::FindingDetail => vec![("↑↓/PgUp/PgDn", "scroll"), ("Esc", "back")],
+        Screen::Report => vec![
+            ("↑↓/PgUp/PgDn", "scroll"),
+            ("e", "export .md"),
+            ("Esc", "back"),
+        ],
+        Screen::ExportPrompt => vec![("Enter", "save"), ("Esc", "cancel")],
+        Screen::Models => vec![("↑↓", "select"), ("Enter/t", "test model"), ("Esc", "back")],
+        Screen::TestPicker => vec![("↑↓", "select"), ("Enter", "run probe"), ("Esc", "back")],
+        Screen::TestRunning => vec![("please wait", "probe in progress")],
+        Screen::TestResult => vec![("↑↓", "scroll"), ("Esc", "back")],
+        Screen::OpenCode => vec![("↑↓/PgUp/PgDn", "scroll"), ("Esc", "back")],
+        Screen::Fixes => vec![("↑↓", "select"), ("Enter", "preview"), ("Esc", "back")],
+        Screen::FixPreview => vec![("↑↓", "scroll diff"), ("a", "apply…"), ("Esc", "back")],
+        Screen::ConfirmApply => vec![("y/Enter", "confirm apply"), ("n/Esc", "cancel")],
+        Screen::ApplyResult => vec![("Enter/Esc", "back")],
+        Screen::About => vec![("Enter/Esc", "back")],
+    }
+}
+
+/// Centered rectangle for modals, clamped to the available area.
+pub fn centered_rect(percent_width: u16, min_width: u16, r: Rect) -> Rect {
+    let max_w = r.width.saturating_sub(2);
+    let lower_w = min_width.min(max_w);
+    let width = r
+        .width
+        .saturating_mul(percent_width.min(100))
+        .saturating_div(100)
+        .clamp(lower_w, max_w);
+    // Prefer a 10-row modal, but never exceed a very short terminal.
+    let height = if r.height >= 9 {
+        10u16.min(r.height.saturating_sub(1))
+    } else {
+        r.height
+    };
+    let x = r.x + (r.width.saturating_sub(width)) / 2;
+    let y = r.y + (r.height.saturating_sub(height)) / 2;
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+/// Render a simple bordered paragraph block (used by empty states).
+pub fn render_message(f: &mut Frame, area: Rect, theme: &Theme, title: &str, message: &str) {
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme.styled(theme.border))
+        .title(Span::styled(format!(" {title} "), theme.bold(theme.title)));
+    let paragraph = Paragraph::new(message)
+        .wrap(Wrap { trim: false })
+        .style(theme.styled(theme.text))
+        .block(block);
+    f.render_widget(paragraph, area);
+}

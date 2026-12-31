@@ -572,10 +572,22 @@ const V2_MODEL_KEYS: &[&str] = &[
     "limit",
 ];
 
-/// Analyze discovered installation + candidates.
-pub fn analyze(install: &OpenCodeInstall) -> OpenCodeAnalysis {
+/// Configuration layers after reading and deep-merging every candidate file.
+pub struct LoadedConfiguration {
+    pub files: Vec<LoadedConfigFile>,
+    pub merged: Value,
+}
+
+/// Read and merge every candidate file (the "resolve configuration layers" step).
+pub fn load_configuration(install: &OpenCodeInstall) -> LoadedConfiguration {
     let files = load_files(&install.candidates);
     let merged = merge_files(&files);
+    LoadedConfiguration { files, merged }
+}
+
+/// Analyze an already-loaded/merged configuration (compatibility extraction).
+pub fn analyze_loaded(install: &OpenCodeInstall, loaded: LoadedConfiguration) -> OpenCodeAnalysis {
+    let LoadedConfiguration { files, merged } = loaded;
 
     let mut limitations = Vec::new();
     let parse_errors: Vec<ConfigParseError> = files
@@ -660,6 +672,11 @@ pub fn analyze(install: &OpenCodeInstall) -> OpenCodeAnalysis {
         limitations,
         parse_errors,
     }
+}
+
+/// Analyze discovered installation + candidates (load layers then analyze).
+pub fn analyze(install: &OpenCodeInstall) -> OpenCodeAnalysis {
+    analyze_loaded(install, load_configuration(install))
 }
 
 fn extract_effective(

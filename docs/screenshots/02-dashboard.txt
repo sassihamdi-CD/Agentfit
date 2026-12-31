@@ -1,0 +1,44 @@
+ AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌───────────────────────────────┐┌───────────────────────────────┐┌───────────────────────────────┐┌───────────────────────────────┐
+│CRITICAL                       ││HIGH                           ││WARNINGS                       ││FIXABLE                        │
+│0                              ││1                              ││3                              ││1                              │
+│                               ││                               ││                               ││                               │
+└───────────────────────────────┘└───────────────────────────────┘└───────────────────────────────┘└───────────────────────────────┘
+┌ Findings (6) — Enter details · r report · f fixes ───────────────────────────────────────────────────────────────────────────────┐
+│> [X] [HIGH] Configured Ollama model is not available locally  MODEL_NOT_INSTALLED                                                │
+│  [i] [LOW] Small context budget for an agentic coding workflow  CTX_SMALL_FOR_AGENTIC                                            │
+│  [i] [LOW] No explicit input token limit  INPUT_LIMIT_MISSING                                                                    │
+│  [i] [LOW] Model uses the unrecognized `tools` key  TOOLS_KEY_UNRECOGNIZED                                                       │
+│  - [INFO] Ollama reached through an OpenAI-compatible provider  OLLAMA_COMPAT_TRANSPORT                                          │
+│  - [INFO] Ollama allocates less context than the model's native window  OLLAMA_CONTEXT_ALLOCATION                                │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ findings   Enter details   r report   f fixes   m models   t test   o opencode   Esc menu

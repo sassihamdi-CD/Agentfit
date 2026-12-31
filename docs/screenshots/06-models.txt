@@ -1,0 +1,44 @@
+ AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌ Ollama models & runtime (4) · Enter/t test ──────────────────────────────────────────────────────────────────────────────────────┐
+│qwen2.5:3b-instruct                                                                                                               │
+│   3.1B · native 32768 · running 4096 · completion, tools                                                                         │
+│qwen2.5-coder:7b-instruct                                                                                                         │
+│   7.6B · native 32768 · running not loaded · completion, tools, insert                                                           │
+│nomic-embed-text:latest                                                                                                           │
+│   137M · native 2048 · running not loaded · embedding                                                                            │
+│qwen2.5-coder:3b                                                                                                                  │
+│   3.1B · native 32768 · running not loaded · completion, tools, insert                                                           │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Runtime detail ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│Size: 1.8 GiB · Quant: Q4_K_M · Family: qwen2                                                                                     │
+│Native context: 32768 · Modelfile num_ctx: not set                                                                                │
+│Loaded: context 4096 · VRAM 0 B · expires 2026-12-31T20:01:57.566473362+01:00                                                     │
+│Context advice: Model is 100% CPU-offloaded (size_vram=0); the ~0.98 GiB extra KV cache comes from system RAM. Heuristic memory   │
+│estimate: ~0.98 GiB extra KV fits within available RAM (~2.37 GiB); this is rough headroom only, not a guarantee of stability or  │
+│speed. CPU inference at larger context is slower; verify latency and model quality in a real session before raising num_ctx.      │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ select   Enter/t test model   Esc back
