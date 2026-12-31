@@ -146,8 +146,9 @@ mod tests {
 
     #[test]
     fn redacts_bare_sk_token() {
+        // Deliberately fake sample — never use a real credential in tests.
         let out = redact_secrets("key is sk-test-FAKE0123456789abcdefFAKE now");
-        assert!(!out.contains("apx4cf0cc1c0c5ecf5e59cd51e9f3e3f"));
+        assert!(!out.contains("FAKE0123456789abcdefFAKE"));
         assert!(out.contains("sk-"));
     }
 
