@@ -2,6 +2,7 @@
 //! post-write validation and automatic rollback on validation failure.
 
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::Local;
 use serde::Serialize;
@@ -12,7 +13,12 @@ use crate::opencode::jsonc::parse_jsonc;
 /// One file that was written.
 #[derive(Debug, Clone, Serialize)]
 pub struct AppliedFile {
+    /// The config path AgentFit was asked to repair (may be a symlink).
     pub file: PathBuf,
+    /// The real file bytes were written to (symlink target resolved); absent
+    /// when `file` is already a regular file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resolved_file: Option<PathBuf>,
     pub backup: PathBuf,
     pub changes: usize,
     pub rollback: String,
@@ -51,53 +57,131 @@ fn backup_path_for(file: &Path) -> PathBuf {
     candidate
 }
 
+/// Resolve the path whose bytes must actually be replaced.
+///
+/// If `path` is a symlink (common for dotfiles-managed configs), a naive
+/// `rename(tmp, path)` would **replace the symlink itself** with a regular
+/// file and leave the linked target untouched. Instead resolve to the
+/// canonical target so the temp file, backup and rename all operate on the
+/// real file in its own directory; the original symlink stays intact.
+fn resolve_write_target(path: &Path) -> std::io::Result<PathBuf> {
+    let metadata = std::fs::symlink_metadata(path)?;
+    if metadata.file_type().is_symlink() {
+        let target = std::fs::canonicalize(path)?;
+        if !target.is_file() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!(
+                    "symlink {} does not point to a regular file",
+                    path.display()
+                ),
+            ));
+        }
+        Ok(target)
+    } else {
+        Ok(path.to_path_buf())
+    }
+}
+
+/// Unique sibling temp path in the target's directory (same filesystem, so
+/// rename is atomic). A nanos+pid suffix avoids collisions between concurrent
+/// AgentFit runs; the leading dot hides it from casual listings.
+fn unique_temp_path(target: &Path) -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let file_name = target
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "opencode.json".to_string());
+    let tmp_name = format!(".{file_name}.agentfit-tmp-{}-{nanos}", std::process::id());
+    target.with_file_name(tmp_name)
+}
+
+/// Best-effort directory fsync so the rename is durable on Unix. Errors are
+/// intentionally ignored: atomicity of the rename itself does not depend on it.
+#[cfg(unix)]
+fn sync_parent_dir(target: &Path) {
+    if let Some(parent) = target.parent() {
+        if let Ok(dir) = std::fs::File::open(parent) {
+            let _ = dir.sync_all();
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn sync_parent_dir(_target: &Path) {}
+
 /// Apply every file in the plan.
 ///
 /// The caller (CLI) is responsible for obtaining explicit user approval before
 /// invoking this function.
+///
+/// Atomicity notes: the temp file is created in the **same directory** as the
+/// resolved target, so the final rename is same-volume and atomic on Unix
+/// (`rename(2)`) and on Windows (`MoveFileExW` with replace-existing). Symlink
+/// targets are resolved first so links are never replaced.
 pub fn apply_plan(plan: &FixPlan) -> ApplyReport {
     let mut report = ApplyReport::default();
 
     for file_plan in &plan.files {
-        let file = &file_plan.file;
+        let requested = &file_plan.file;
 
         // Guard against the file changing between planning and applying.
-        let current_disk = match std::fs::read_to_string(file) {
+        // Reading through a symlink yields the target's current bytes.
+        let current_disk = match std::fs::read_to_string(requested) {
             Ok(text) => text,
             Err(e) => {
                 report
                     .errors
-                    .push(format!("{}: cannot re-read: {e}", file.display()));
+                    .push(format!("{}: cannot re-read: {e}", requested.display()));
                 continue;
             }
         };
         if current_disk != file_plan.original {
             report.errors.push(format!(
                 "{}: file changed since the plan was built; re-run `agentfit fix --dry-run`.",
-                file.display()
+                requested.display()
             ));
             continue;
         }
 
-        // 1. Timestamped backup.
-        let backup = backup_path_for(file);
-        if let Err(e) = std::fs::copy(file, &backup) {
+        // Resolve symlinks so rename replaces the real file, never the link.
+        let target = match resolve_write_target(requested) {
+            Ok(target) => target,
+            Err(e) => {
+                report.errors.push(format!(
+                    "{}: cannot resolve write target: {e}",
+                    requested.display()
+                ));
+                continue;
+            }
+        };
+        let resolved_file = if target != *requested {
+            Some(target.clone())
+        } else {
+            None
+        };
+
+        // 1. Timestamped backup next to the real target (same directory).
+        let backup = backup_path_for(&target);
+        if let Err(e) = std::fs::copy(&target, &backup) {
             report.errors.push(format!(
                 "{}: backup to {} failed: {e}; no changes written.",
-                file.display(),
+                requested.display(),
                 backup.display()
             ));
             continue;
         }
 
-        // 2. Atomic-ish write via a sibling temp file + rename, preserving
-        //    permission bits.
-        let original_metadata = std::fs::metadata(file).ok();
-        let tmp = file.with_extension(format!("agentfit-tmp-{}", std::process::id()));
+        // 2. Same-directory temp file + atomic rename, preserving mode bits.
+        let original_metadata = std::fs::metadata(&target).ok();
+        let tmp = unique_temp_path(&target);
         if let Err(e) = std::fs::write(&tmp, &file_plan.proposed) {
             report
                 .errors
-                .push(format!("{}: temp write failed: {e}", file.display()));
+                .push(format!("{}: temp write failed: {e}", target.display()));
             continue;
         }
         #[cfg(unix)]
@@ -108,30 +192,37 @@ pub fn apply_plan(plan: &FixPlan) -> ApplyReport {
                 std::fs::Permissions::from_mode(meta.permissions().mode()),
             );
         }
-        if let Err(e) = std::fs::rename(&tmp, file) {
+        // Best-effort durability flush before the atomic rename.
+        if let Ok(tmp_file) = std::fs::File::open(&tmp) {
+            let _ = tmp_file.sync_all();
+        }
+        if let Err(e) = std::fs::rename(&tmp, &target) {
             report
                 .errors
-                .push(format!("{}: replace failed: {e}", file.display()));
+                .push(format!("{}: replace failed: {e}", target.display()));
             let _ = std::fs::remove_file(&tmp);
             continue;
         }
+        sync_parent_dir(&target);
 
         // 3. Validate the result parses and every target value is present.
-        let validation = validate_written(file, &file_plan.proposed, file_plan);
+        let validation = validate_written(&target, &file_plan.proposed, file_plan);
         if let Err(problem) = validation {
-            // Automatic rollback from the backup.
-            let _ = std::fs::copy(&backup, file);
+            // Automatic rollback from the backup onto the real target.
+            let _ = std::fs::copy(&backup, &target);
+            sync_parent_dir(&target);
             report.errors.push(format!(
                 "{}: post-write validation failed ({problem}); restored from backup {}.",
-                file.display(),
+                requested.display(),
                 backup.display()
             ));
             continue;
         }
 
-        let rollback = format!("cp '{}' '{}'", backup.display(), file.display());
+        let rollback = format!("cp '{}' '{}'", backup.display(), target.display());
         report.applied.push(AppliedFile {
-            file: file.clone(),
+            file: requested.clone(),
+            resolved_file,
             backup,
             changes: file_plan.changes.len(),
             rollback,
@@ -171,4 +262,56 @@ fn validate_written(
     // Keep the file variable referenced for future path-specific checks.
     let _ = file;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn regular_file_resolves_to_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("opencode.json");
+        std::fs::write(&file, "{}").unwrap();
+        let resolved = resolve_write_target(&file).unwrap();
+        assert_eq!(resolved, file);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlink_resolves_to_target_not_link_path() {
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let real_dir = dir.path().join("dotfiles");
+        let link_dir = dir.path().join("config");
+        std::fs::create_dir_all(&real_dir).unwrap();
+        std::fs::create_dir_all(&link_dir).unwrap();
+        let real = real_dir.join("opencode.json");
+        let link = link_dir.join("opencode.json");
+        std::fs::write(&real, "{}").unwrap();
+        symlink(&real, &link).unwrap();
+
+        let resolved = resolve_write_target(&link).unwrap();
+        assert_eq!(resolved, real);
+        assert!(
+            std::fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+    }
+
+    #[test]
+    fn temp_path_is_sibling_and_unique() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("opencode.json");
+        let tmp = unique_temp_path(&target);
+        assert_eq!(tmp.parent(), target.parent());
+        assert!(
+            tmp.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .contains("agentfit-tmp")
+        );
+    }
 }

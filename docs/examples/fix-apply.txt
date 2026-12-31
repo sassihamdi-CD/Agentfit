@@ -66,5 +66,5 @@ File: /tmp/opencode/agentfit-demo/apply/opencode.jsonc
 
 == Apply result ==
 Updated /tmp/opencode/agentfit-demo/apply/opencode.jsonc (3 change(s)).
-  backup: /tmp/opencode/agentfit-demo/apply/opencode.jsonc.bak-agentfit-20261231-022244
-  rollback: cp '/tmp/opencode/agentfit-demo/apply/opencode.jsonc.bak-agentfit-20261231-022244' '/tmp/opencode/agentfit-demo/apply/opencode.jsonc'
+  backup: /tmp/opencode/agentfit-demo/apply/opencode.jsonc.bak-agentfit-20261231-171425
+  rollback: cp '/tmp/opencode/agentfit-demo/apply/opencode.jsonc.bak-agentfit-20261231-171425' '/tmp/opencode/agentfit-demo/apply/opencode.jsonc'

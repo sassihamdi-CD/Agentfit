@@ -166,18 +166,40 @@ instructions.
 
 ## Configuration discovery & precedence
 
-AgentFit follows the documented OpenCode order (low → high):
+For normal discovery AgentFit uses the same order as the
+[official OpenCode docs](https://opencode.ai/docs/config/#locations)
+(low → high). The numeric ranks below are AgentFit's internal merge positions
+(the actual implementation assigns monotonic positions in this exact order):
 
-1. system managed config (`/etc/opencode/opencode.json(c)` on Linux),
-2. global user config (`~/.config/opencode/opencode.json(c)`, honors `XDG_CONFIG_HOME` / `OPENCODE_CONFIG_DIR`),
-3. direct project configs from the farthest ancestor to the current directory,
-4. `.opencode/opencode.json(c)` files in the same farthest→closest order
-   (every `.opencode` config overrides every direct config),
-5. an explicit `--config` / `OPENCODE_CONFIG` file short-circuits discovery.
+1. **Global** user config — `~/.config/opencode/opencode.json(c)`
+   (honors `XDG_CONFIG_HOME` / `OPENCODE_CONFIG_DIR`).
+2. **`OPENCODE_CONFIG` file** — OpenCode's own env var, loaded as an extra
+   layer **between global and project** (verified against OpenCode v2.6.7
+   `opencode debug config` source order). Its precedence is **not documented
+   by OpenCode**, so AgentFit labels this a best-effort rank and reports a
+   limitation when it is present.
+3. **Direct project** configs `opencode.json(c)`, merged from the **farthest
+   ancestor to the current directory** (closest wins).
+4. **`.opencode/` project** configs `.opencode/opencode.json(c)`, in the same
+   farthest→closest order. **Every `.opencode` file overrides every direct
+   file**, matching the documented two-pass merge.
+5. **System managed** config — `/etc/opencode/opencode.json(c)` on Linux
+   (platform equivalents on macOS/Windows); highest of the discovered layers.
 
-Both `opencode.json` and `opencode.jsonc` are read. JSONC comments and trailing
-commas are supported while preserving line/column error positions. Deep merge
-matches OpenCode's "non-conflicting settings are preserved" behavior.
+Two AgentFit-specific overrides are **not** part of OpenCode's own precedence:
+
+- `--config <file>` and `AGENTFIT_CONFIG=<file>` run **explicit-only**: that one
+  file is analyzed and all discovery (including `OPENCODE_CONFIG`) is bypassed.
+- `OPENCODE_CONFIG` itself is layered as described above; it does **not**
+  short-circuit discovery.
+
+Both `opencode.json` and `opencode.jsonc` are read. When both exist in the same
+directory OpenCode's docs do not state which wins; AgentFit merges both with
+`opencode.jsonc` ordered after `opencode.json` (so the JSONC value wins) and
+emits a limitation. JSONC comments and trailing commas are supported while
+preserving line/column error positions. Deep merge matches OpenCode's
+"non-conflicting settings are preserved" behavior. Managed MDM sources (macOS
+preferences plist, Windows policy registry) are not read by AgentFit.
 
 AgentFit understands both config generations seen in the wild:
 

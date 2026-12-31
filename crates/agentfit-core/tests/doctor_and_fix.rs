@@ -43,6 +43,7 @@ async fn doctor_for(config: &Path, url: &str) -> DoctorReport {
         home: home.clone(),
         config_dir: Some(home.join("opencode-config")),
         system_dir: Some(home.join("system-opencode")),
+        opencode_config: None,
     };
     run_doctor(req).await.expect("doctor run")
 }
@@ -281,4 +282,71 @@ async fn fix_refuses_to_edit_broken_jsonc() {
             .iter()
             .any(|s| s.file.as_deref() == Some(config.as_path()))
     );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn fix_preserves_symlink_and_writes_real_target() {
+    use std::os::unix::fs::symlink;
+
+    let server = MockOllamaServer::start(fixtures().join("ollama"), ChatBehavior::ToolCall).await;
+
+    let root = tempfile::tempdir().unwrap();
+    let real_dir = root.path().join("dotfiles");
+    let link_dir = root.path().join("config");
+    std::fs::create_dir_all(&real_dir).unwrap();
+    std::fs::create_dir_all(&link_dir).unwrap();
+
+    let real_file = real_dir.join("opencode.jsonc");
+    let link_file = link_dir.join("opencode.jsonc");
+    let fixture = fixtures().join("opencode").join("legacy-mismatch.jsonc");
+    std::fs::copy(&fixture, &real_file).unwrap();
+    symlink(&real_file, &link_file).unwrap();
+
+    let report = doctor_for(&link_file, &server.url()).await;
+    let plan = build_plan(&report);
+    let file_plan = plan
+        .files
+        .iter()
+        .find(|f| f.file == link_file)
+        .expect("plan targets the symlink path");
+
+    let result = apply_plan(&plan);
+    assert!(result.errors.is_empty(), "{:?}", result.errors);
+    assert_eq!(result.applied.len(), 1);
+    let applied = &result.applied[0];
+    assert_eq!(applied.file, link_file);
+    assert_eq!(
+        applied.resolved_file.as_deref(),
+        Some(real_file.canonicalize().unwrap()).as_deref()
+    );
+
+    // The symlink itself must survive and still point at the real file.
+    let meta = std::fs::symlink_metadata(&link_file).unwrap();
+    assert!(
+        meta.file_type().is_symlink(),
+        "config path is still a symlink"
+    );
+    assert_eq!(std::fs::read_link(&link_file).unwrap(), real_file);
+
+    // Bytes changed in the REAL target, not a replacement link-path file.
+    let after = std::fs::read_to_string(&real_file).unwrap();
+    let value = parse_jsonc(&after).unwrap();
+    assert_eq!(
+        value["provider"]["ollama"]["models"]["demo-small:latest"]["limit"]["context"],
+        4096
+    );
+
+    // Backup sits next to the real target.
+    assert!(applied.backup.exists());
+    assert!(applied.backup.starts_with(&real_dir));
+
+    // Rollback restores the real target and the link keeps working.
+    std::fs::copy(&applied.backup, &real_file).unwrap();
+    let restored = std::fs::read_to_string(&link_file).unwrap();
+    let original = std::fs::read_to_string(&fixture).unwrap();
+    assert_eq!(restored, original);
+
+    // The plan really had changes (guards against a vacuous test).
+    assert!(!file_plan.changes.is_empty());
 }

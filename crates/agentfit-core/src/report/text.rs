@@ -437,7 +437,7 @@ fn render_ollama(o: &mut String, r: &DoctorReport) {
                 .unwrap_or_else(|| "not loaded".to_string());
             let assessment = match ctx.increase_assessment {
                 crate::ollama::types::ContextIncreaseAssessment::ProbablySafe => {
-                    "increase looks probably safe (RAM headroom)"
+                    "heuristic: likely RAM headroom, NOT a guarantee"
                 }
                 crate::ollama::types::ContextIncreaseAssessment::Uncertain => {
                     "increase safety uncertain (GPU/VRAM or evidence gap)"
@@ -458,11 +458,12 @@ fn render_ollama(o: &mut String, r: &DoctorReport) {
             ));
             if let Some(extra) = ctx.extra_kv_bytes_to_native_fp16 {
                 o.push_str(&format!(
-                    "     KV cache: ~{} B/token fp16; extra ~{} to native — {assessment}\n",
+                    "     KV cache: ~{} B/token fp16 upper bound; extra ~{} to native — {assessment}\n",
                     ctx.kv_bytes_per_token_fp16.unwrap_or(0),
                     format_bytes(extra)
                 ));
             }
+            o.push_str(&format!("     note: {}\n", ctx.estimate_disclaimer));
         }
         if let Some(err) = &m.show_error {
             o.push_str(&format!("     /api/show error: {err}\n"));
@@ -507,8 +508,12 @@ fn render_tool_test(o: &mut String, t: &ToolTestReport) {
         }
     ));
     o.push_str(&format!(
-        "Native tool_calls: {}; name matches: {}; arguments valid JSON: {}; required args present: {}\n",
-        t.tool_call_produced, t.name_matches, t.arguments_valid_json, t.required_arguments_present
+        "Native tool_calls: {} (count: {}); name matches: {}; arguments valid JSON: {}; required args present: {}\n",
+        t.tool_call_produced,
+        t.native_tool_call_count,
+        t.name_matches,
+        t.arguments_valid_json,
+        t.required_arguments_present
     ));
     if let Some(reason) = &t.done_reason {
         o.push_str(&format!("Ollama done_reason: {reason}\n"));
@@ -564,13 +569,18 @@ fn render_tool_test(o: &mut String, t: &ToolTestReport) {
     o.push_str(&format!("Duration: {} ms\n", t.duration_ms));
     o.push_str(&format!("Scope: {}\n", t.scope_notice));
 
+    if t.raw_request.is_some() || t.raw_response.is_some() {
+        o.push_str("\n--- verbose raw exchange (best-effort redacted) ---\n");
+        o.push_str(crate::redact::VERBOSE_WARNING);
+        o.push('\n');
+    }
     if let Some(req) = &t.raw_request {
-        o.push_str("\n--- raw request (verbose, redacted) ---\n");
+        o.push_str("\n--- raw request ---\n");
         o.push_str(req);
         o.push('\n');
     }
     if let Some(resp) = &t.raw_response {
-        o.push_str("\n--- raw response (verbose, redacted) ---\n");
+        o.push_str("\n--- raw response ---\n");
         o.push_str(resp);
         o.push('\n');
     }

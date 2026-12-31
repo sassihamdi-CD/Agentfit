@@ -1,11 +1,11 @@
-AgentFit v0.1.1 — local agent configuration doctor
-Generated: 2026-12-31T01:22:44Z
+AgentFit v0.1.2 — local agent configuration doctor
+Generated: 2026-12-31T16:14:25Z
 ────────────────────────────────────────────────────────────────────────
 
 == Environment ==
 OS:       linux 24.04 (x86_64)
 CPU:      12 logical cores, 6 physical
-Memory:   15.0 GiB total, 8.5 GiB available
+Memory:   15.0 GiB total, 3.5 GiB available
 
 == OpenCode ==
 Installed: opencode v2.6.7 (/tmp/opencode/agentfit-demo/bin/opencode)
@@ -33,9 +33,11 @@ Installed models (2):
   • demo-coder:7b  (7B Q4_K_M demoarch)  native_ctx=32768 num_ctx=8192
      caps=[completion,tools]
      context: native=32768 modelfile_num_ctx=8192 running=8192 [modelfile_num_ctx]
+     note: Heuristic estimate, not a guarantee. The native context window is a hard architecture ceiling, NOT a recommended or automatically achievable setting; whether a larger num_ctx is stable depends on KV-cache quantization, GPU/CPU memory bandwidth, compute speed and model behavior. The fp16 KV figure is an upper bound, and 'probably safe' refers only to rough memory headroom.
   • demo-small:latest  (1.5B Q4_0 demosmall)  native_ctx=8192 num_ctx=4096
      caps=[completion]
      context: native=8192 modelfile_num_ctx=4096 running=4096 [modelfile_num_ctx]
+     note: Heuristic estimate, not a guarantee. The native context window is a hard architecture ceiling, NOT a recommended or automatically achievable setting; whether a larger num_ctx is stable depends on KV-cache quantization, GPU/CPU memory bandwidth, compute speed and model behavior. The fp16 KV figure is an upper bound, and 'probably safe' refers only to rough memory headroom.
 Running models (2):
   • demo-coder:7b  allocated_ctx=8192 (api_ps_context_length) vram=3.9 GiB
   • demo-small:latest  allocated_ctx=4096 (api_ps_context_length) vram=1.0 GiB
@@ -80,7 +82,7 @@ Running models (2):
       "native_context": 32768,
       "running_context": 8192,
       "size_vram_bytes": 4200000000,
-      "system_available_memory_bytes": 9106558976
+      "system_available_memory_bytes": 3809071104
     }
   remediation:
     1. AgentFit does not change Ollama settings. To raise the allocation durably, create a
@@ -107,7 +109,7 @@ Running models (2):
       "native_context": 8192,
       "running_context": 4096,
       "size_vram_bytes": 1100000000,
-      "system_available_memory_bytes": 9106558976
+      "system_available_memory_bytes": 3809071104
     }
   remediation:
     1. AgentFit does not change Ollama settings. To raise the allocation durably, create a

@@ -1,9 +1,20 @@
 //! OpenCode installation and configuration-file discovery.
 //!
-//! Precedence follows the documented order (lowest → highest):
-//! system managed config, global user config, direct project configs from
-//! farthest ancestor to closest, then `.opencode/` configs in the same order.
-//! See <https://opencode.ai/docs/config/#locations>.
+//! Default file precedence, lowest → highest (matching the documented order
+//! at <https://opencode.ai/docs/config/#locations> and OpenCode v2.6.7
+//! `opencode debug config` source ordering):
+//!
+//! 1. global user config (`~/.config/opencode/opencode.json(c)`),
+//! 2. the `OPENCODE_CONFIG` file (an extra layer between global and project;
+//!    its rank is inferred from the v2.6.7 source order, not documented),
+//! 3. direct project configs from the farthest ancestor to the current dir,
+//! 4. `.opencode/opencode.json(c)` configs farthest → closest — every
+//!    `.opencode` file overrides every direct file,
+//! 5. system managed config (`/etc/opencode/opencode.json(c)`), highest among
+//!    discovered layers.
+//!
+//! AgentFit's own `--config` / `AGENTFIT_CONFIG` is different: it is an
+//! explicit-only mode that bypasses all discovery (see [`ConfigLayer::Explicit`]).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -22,7 +33,11 @@ pub enum ConfigLayer {
     ProjectDirect,
     /// `<dir>/.opencode/opencode.json(c)`.
     ProjectDotOpencode,
-    /// A path supplied via `--config` / `OPENCODE_CONFIG`.
+    /// The `OPENCODE_CONFIG` environment file, layered between global and
+    /// project config (OpenCode's own env var).
+    OpenCodeEnv,
+    /// An AgentFit-only path supplied via `--config` / `AGENTFIT_CONFIG`;
+    /// short-circuits discovery.
     Explicit,
 }
 
@@ -33,6 +48,7 @@ impl ConfigLayer {
             ConfigLayer::Global => "global",
             ConfigLayer::ProjectDirect => "project_direct",
             ConfigLayer::ProjectDotOpencode => "project_dot_opencode",
+            ConfigLayer::OpenCodeEnv => "opencode_env",
             ConfigLayer::Explicit => "explicit",
         }
     }
@@ -171,37 +187,47 @@ pub async fn probe_version(binary: &Path) -> Option<String> {
 /// Discover every configuration file AgentFit should merge, in precedence
 /// order from lowest to highest.
 ///
-/// `explicit` is an `--config`/`OPENCODE_CONFIG` file and short-circuits
-/// discovery when provided. `system_dir` and `config_dir` are injectable for
-/// tests; pass [`None`] for platform defaults.
+/// `explicit` is an AgentFit-only `--config` / `AGENTFIT_CONFIG` file and
+/// short-circuits discovery when provided. `env_config` is OpenCode's own
+/// `OPENCODE_CONFIG` file, which OpenCode loads as an extra layer between the
+/// global and project files (verified against v2.6.7 `debug config` source
+/// ordering); pass [`None`] when unset. `system_dir` and `config_dir` are
+/// injectable for tests; pass [`None`] for platform defaults.
+///
+/// The returned vector is already in merge order; each candidate's
+/// `precedence` is its 1-based position (monotonic, depth-independent).
 pub fn discover_candidates(
     explicit: Option<&Path>,
     cwd: &Path,
     config_dir: &Path,
     system_dir: Option<&Path>,
+    env_config: Option<&Path>,
 ) -> Vec<ConfigCandidate> {
     if let Some(file) = explicit {
         return vec![ConfigCandidate {
             path: file.to_path_buf(),
             layer: ConfigLayer::Explicit,
-            precedence: 1000,
+            precedence: 1,
             exists: file.exists(),
         }];
     }
 
     let mut out: Vec<ConfigCandidate> = Vec::new();
 
-    // 1. System managed config (highest precedence among discovered layers).
-    let system = system_dir
-        .map(Path::to_path_buf)
-        .unwrap_or_else(default_system_dir);
-    push_dir_files(&mut out, &system, ConfigLayer::System, 900);
+    // 1. Global user config (lowest precedence discovered layer).
+    push_dir_files(&mut out, config_dir, ConfigLayer::Global);
 
-    // 2. Global user config.
-    push_dir_files(&mut out, config_dir, ConfigLayer::Global, 100);
+    // 2. OPENCODE_CONFIG extra layer (between global and project).
+    if let Some(file) = env_config {
+        out.push(ConfigCandidate {
+            path: file.to_path_buf(),
+            layer: ConfigLayer::OpenCodeEnv,
+            precedence: 0,
+            exists: file.exists(),
+        });
+    }
 
-    // 3 + 4. Project walk. Collect ancestor directories cwd -> root, then
-    // reverse so farthest is processed first.
+    // Project walk: collect cwd -> root, reverse so farthest is first.
     let mut ancestors: Vec<PathBuf> = Vec::new();
     let mut current = Some(cwd.to_path_buf());
     while let Some(dir) = current {
@@ -210,57 +236,61 @@ pub fn discover_candidates(
     }
     ancestors.reverse();
 
-    // Direct opencode.json(c), farthest -> closest.
-    for (idx, dir) in ancestors.iter().enumerate() {
-        push_dir_files(&mut out, dir, ConfigLayer::ProjectDirect, 200 + idx as u16);
+    // 3. Direct opencode.json(c), farthest -> closest.
+    for dir in &ancestors {
+        push_dir_files(&mut out, dir, ConfigLayer::ProjectDirect);
     }
-    // Then .opencode/opencode.json(c), farthest -> closest. These override
-    // every direct project config per the documented merge order.
-    for (idx, dir) in ancestors.iter().enumerate() {
+    // 4. .opencode/opencode.json(c), farthest -> closest. These override every
+    //    direct project config per the documented two-pass merge.
+    for dir in &ancestors {
         push_dir_files(
             &mut out,
             &dir.join(".opencode"),
             ConfigLayer::ProjectDotOpencode,
-            500 + idx as u16,
         );
     }
 
-    // Stable sort by precedence while preserving insertion order for ties
-    // (e.g. .json before .jsonc in the same directory).
-    out.sort_by_key(|c| c.precedence);
+    // 5. System managed config (highest precedence among discovered layers).
+    let system = system_dir
+        .map(Path::to_path_buf)
+        .unwrap_or_else(default_system_dir);
+    push_dir_files(&mut out, &system, ConfigLayer::System);
+
+    // Assign monotonic precedence in assembly order. Within one directory
+    // opencode.json is pushed before opencode.jsonc, so the JSONC file wins
+    // ties — an AgentFit assumption (OpenCode documents the `json(c)` pair but
+    // not the precedence when both exist).
+    for (index, candidate) in out.iter_mut().enumerate() {
+        candidate.precedence = (index + 1) as u16;
+    }
     out
 }
 
-fn push_dir_files(
-    out: &mut Vec<ConfigCandidate>,
-    dir: &Path,
-    layer: ConfigLayer,
-    base_precedence: u16,
-) {
-    for (offset, name) in CONFIG_BASENAMES.iter().enumerate() {
+fn push_dir_files(out: &mut Vec<ConfigCandidate>, dir: &Path, layer: ConfigLayer) {
+    for name in CONFIG_BASENAMES {
         let path = dir.join(name);
-        let exists = path.exists();
-        // Include non-existent global/system candidates? No: only existing
-        // files, except explicit paths handled by the caller.
-        if exists {
+        // Only existing files are included (explicit paths are handled by the
+        // caller even when missing, so the missing-file error can be reported).
+        if path.exists() {
             out.push(ConfigCandidate {
                 path,
                 layer,
-                // .jsonc sorts after .json within the same directory.
-                precedence: base_precedence + offset as u16,
-                exists,
+                precedence: 0,
+                exists: true,
             });
         }
     }
 }
 
 /// Full installation + candidate discovery used by the engine.
+#[allow(clippy::too_many_arguments)]
 pub async fn detect_installation(
     home: &Path,
     cwd: &Path,
     explicit: Option<&Path>,
     config_dir_override: Option<&Path>,
     system_dir: Option<&Path>,
+    env_config: Option<&Path>,
 ) -> OpenCodeInstall {
     let config_dir = resolve_config_dir(home, config_dir_override);
     let binary = find_opencode_binary(home);
@@ -268,7 +298,7 @@ pub async fn detect_installation(
         Some(path) => probe_version(path).await,
         None => None,
     };
-    let candidates = discover_candidates(explicit, cwd, &config_dir, system_dir);
+    let candidates = discover_candidates(explicit, cwd, &config_dir, system_dir, env_config);
     OpenCodeInstall {
         binary_path: binary,
         version,
@@ -287,7 +317,13 @@ mod tests {
     fn explicit_config_short_circuits() {
         let dir = tempdir().unwrap();
         let custom = dir.path().join("custom.jsonc");
-        let cands = discover_candidates(Some(&custom), dir.path(), &dir.path().join("cfg"), None);
+        let cands = discover_candidates(
+            Some(&custom),
+            dir.path(),
+            &dir.path().join("cfg"),
+            None,
+            None,
+        );
         assert_eq!(cands.len(), 1);
         assert_eq!(cands[0].layer, ConfigLayer::Explicit);
         assert!(!cands[0].exists);
@@ -314,7 +350,7 @@ mod tests {
         std::fs::write(system.join("opencode.json"), "{}").unwrap();
 
         let cwd = nested.clone();
-        let cands = discover_candidates(None, &cwd, &global, Some(&system));
+        let cands = discover_candidates(None, &cwd, &global, Some(&system), None);
         let paths: Vec<&Path> = cands.iter().map(|c| c.path.as_path()).collect();
 
         // Lowest precedence first.
@@ -354,7 +390,7 @@ mod tests {
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(cfg.join("opencode.jsonc"), "{}").unwrap();
         let no_sys = root.path().join("no-sys");
-        let cands = discover_candidates(None, root.path(), &cfg, Some(&no_sys));
+        let cands = discover_candidates(None, root.path(), &cfg, Some(&no_sys), None);
         assert_eq!(cands.len(), 1);
         assert_eq!(cands[0].layer, ConfigLayer::Global);
     }
@@ -364,5 +400,113 @@ mod tests {
         let home = Path::new("/home/tester");
         let dir = resolve_config_dir(home, Some(Path::new("/tmp/custom-oc")));
         assert_eq!(dir, PathBuf::from("/tmp/custom-oc"));
+    }
+
+    fn write(path: &Path, contents: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, contents).unwrap();
+    }
+
+    #[test]
+    fn full_precedence_layer_sequence_matches_documented_order() {
+        let root = tempdir().unwrap();
+        let r = root.path();
+
+        let global = r.join("global");
+        let system = r.join("system");
+        let project_root = r.join("proj");
+        let nested = project_root.join("packages").join("web");
+        let env_file = r.join("env").join("opencode-env.json");
+
+        write(&global.join("opencode.json"), "{}");
+        write(&system.join("opencode.json"), "{}");
+        write(&project_root.join("opencode.json"), "{}");
+        write(&nested.join("opencode.json"), "{}");
+        write(&project_root.join(".opencode").join("opencode.json"), "{}");
+        write(&nested.join(".opencode").join("opencode.json"), "{}");
+        write(&env_file, "{}");
+
+        let cands = discover_candidates(None, &nested, &global, Some(&system), Some(&env_file));
+
+        let layers: Vec<ConfigLayer> = cands.iter().map(|c| c.layer).collect();
+        assert_eq!(
+            layers,
+            vec![
+                ConfigLayer::Global,
+                ConfigLayer::OpenCodeEnv,
+                ConfigLayer::ProjectDirect, // proj/opencode.json (farthest)
+                ConfigLayer::ProjectDirect, // packages/web/opencode.json (closest)
+                ConfigLayer::ProjectDotOpencode, // proj/.opencode
+                ConfigLayer::ProjectDotOpencode, // web/.opencode
+                ConfigLayer::System,
+            ]
+        );
+
+        // Monotonic precedence, independent of directory depth.
+        for w in cands.windows(2) {
+            assert!(w[0].precedence < w[1].precedence, "{:?}", cands);
+        }
+
+        // Every .opencode file outranks every direct file.
+        let last_direct = cands
+            .iter()
+            .rposition(|c| c.layer == ConfigLayer::ProjectDirect)
+            .unwrap();
+        let first_dot = cands
+            .iter()
+            .position(|c| c.layer == ConfigLayer::ProjectDotOpencode)
+            .unwrap();
+        assert!(last_direct < first_dot);
+
+        // System outranks the closest project file.
+        assert_eq!(*layers.last().unwrap(), ConfigLayer::System);
+    }
+
+    #[test]
+    fn open_code_env_layer_sits_between_global_and_project() {
+        let root = tempdir().unwrap();
+        let global = root.path().join("global");
+        let project = root.path().join("proj");
+        let env_file = root.path().join("env.json");
+        write(&global.join("opencode.json"), "{}");
+        write(&project.join("opencode.json"), "{}");
+        write(&env_file, "{}");
+
+        let cands = discover_candidates(
+            None,
+            &project,
+            &global,
+            Some(&root.path().join("no-system")),
+            Some(&env_file),
+        );
+        let layers: Vec<ConfigLayer> = cands.iter().map(|c| c.layer).collect();
+        assert_eq!(
+            layers,
+            vec![
+                ConfigLayer::Global,
+                ConfigLayer::OpenCodeEnv,
+                ConfigLayer::ProjectDirect,
+            ]
+        );
+    }
+
+    #[test]
+    fn jsonc_outranks_json_when_both_exist_in_one_directory() {
+        let root = tempdir().unwrap();
+        let global = root.path().join("global");
+        write(&global.join("opencode.json"), "{\"a\": 1}");
+        write(&global.join("opencode.jsonc"), "{\"a\": 2}");
+
+        let cands = discover_candidates(
+            None,
+            root.path(),
+            &global,
+            Some(&root.path().join("no-system")),
+            None,
+        );
+        assert_eq!(cands.len(), 2);
+        assert!(cands[0].path.ends_with("opencode.json"));
+        assert!(cands[1].path.ends_with("opencode.jsonc"));
+        assert!(cands[1].precedence > cands[0].precedence);
     }
 }

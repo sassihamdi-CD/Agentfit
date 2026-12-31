@@ -20,9 +20,20 @@ here rather than hidden.
 
 ## OpenCode configuration
 
-- Precedence implements the documented file order (global → ancestor direct
-  configs → `.opencode` configs → system). Managed MDM sources (macOS
-  preferences plist, Windows registry policy) are **not** read.
+- Precedence implements the documented file order, verified against the live
+  OpenCode v2.6.7 `opencode debug config` source list:
+  **global → `OPENCODE_CONFIG` file → direct project configs (farthest→closest)
+  → `.opencode` configs (farthest→closest) → system**. Every `.opencode` file
+  outranks every direct file, and system managed config outranks project
+  files. Managed MDM sources (macOS preferences plist, Windows registry policy)
+  are **not** read.
+- The `OPENCODE_CONFIG` rank is **not stated in the official docs**; AgentFit
+  places it between global and project based on the v2.6.7 debug source order
+  and reports a limitation when it is present. AgentFit's own `--config` /
+  `AGENTFIT_CONFIG` is an explicit-only bypass and is **not** an OpenCode layer.
+- When both `opencode.json` and `opencode.jsonc` exist in one directory,
+  OpenCode does not document the winner; AgentFit merges both with `.jsonc`
+  ordered after `.json` (JSONC wins) and emits a limitation.
 - Variable substitution is handled for `{env:VAR}` inside `baseURL`.
   `{file:...}` substitutions and `OPENCODE_CONFIG_CONTENT` are not resolved;
   unresolved references are reported as a limitation.
@@ -56,8 +67,14 @@ here rather than hidden.
   [`INVESTIGATION-v0.1.1.md`](INVESTIGATION-v0.1.1.md).
 - The probe uses a fixed harmless function and a short prompt; it does not
   measure reliability across many turns.
-- `--verbose` includes redacted raw request/response bodies; redaction is
-  best-effort and the probe request itself contains no credentials.
+- `--verbose` includes redacted raw request/response bodies. Redaction is
+  **best-effort, not a complete secret scanner**; model output or echoed
+  configuration could still contain sensitive text, so inspect verbose output
+  before sharing it. The probe request itself contains no credentials.
+- The synthetic probe accepts **exactly one** native `tool_calls` entry. Zero
+  calls (including content-encoded calls) and two-or-more calls are both
+  failures; multiple calls are reported as `multiple_tool_calls` even if one
+  call is valid.
 
 ## Context allocation estimates
 
@@ -86,6 +103,16 @@ here rather than hidden.
 - Fixes are derived from observed evidence. When only the native window is
   known (no running/Modelfile value), the proposed context carries an explicit
   caveat that Ollama's `num_ctx` must also be raised.
+- **Atomic replacement:** the temp file is created in the target's own
+  directory (same volume) and renamed over the original. This is atomic on
+  Unix (`rename(2)`) and uses replace-existing move semantics on Windows
+  (`MoveFileExW`). Cross-filesystem replacement is avoided by construction.
+- **Symlinks:** if the config path is a symlink (common with dotfiles repos),
+  AgentFit resolves it and writes/backs up the **real target**; the symlink
+  itself is never replaced. The backup is created next to the real target and
+  the printed rollback restores that target.
+- Durability (`fsync` of the temp file and parent directory) is best-effort;
+  the atomicity guarantee comes from same-directory rename.
 
 ## Providers & platforms
 

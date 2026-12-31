@@ -40,6 +40,8 @@ pub struct DoctorRequest {
     pub home: PathBuf,
     pub config_dir: Option<PathBuf>,
     pub system_dir: Option<PathBuf>,
+    /// OpenCode's own `OPENCODE_CONFIG` file, layered between global/project.
+    pub opencode_config: Option<PathBuf>,
 }
 
 impl DoctorRequest {
@@ -50,9 +52,10 @@ impl DoctorRequest {
             .or_else(dirs_lite_home)
             .ok_or(EngineError::NoHome)?;
         let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-        let config_path = std::env::var_os("AGENTFIT_CONFIG")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("OPENCODE_CONFIG").map(PathBuf::from));
+        // AgentFit's own explicit override short-circuits discovery.
+        let config_path = std::env::var_os("AGENTFIT_CONFIG").map(PathBuf::from);
+        // OpenCode's OPENCODE_CONFIG is an extra merged layer, not an override.
+        let opencode_config = std::env::var_os("OPENCODE_CONFIG").map(PathBuf::from);
         let config_dir = std::env::var_os("OPENCODE_CONFIG_DIR").map(PathBuf::from);
         // URL resolution (including AGENTFIT_OLLAMA_URL/OLLAMA_HOST) is handled
         // by `choose_ollama_url` so its source label stays accurate.
@@ -69,6 +72,7 @@ impl DoctorRequest {
             home,
             config_dir,
             system_dir: None,
+            opencode_config,
         })
     }
 }
@@ -171,6 +175,7 @@ pub async fn run_doctor(request: DoctorRequest) -> Result<DoctorReport, EngineEr
         request.config_path.as_deref(),
         request.config_dir.as_deref(),
         request.system_dir.as_deref(),
+        request.opencode_config.as_deref(),
     )
     .await;
     let opencode = analyze(&install);

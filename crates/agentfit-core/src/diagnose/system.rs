@@ -407,6 +407,12 @@ pub fn tool_test_finding(test: &ToolTestReport) -> Finding {
             "The model replied with prose and ignored the tool. Use a tool-tuned model/tag and \
              verify its template; re-run `agentfit test --verbose` for the raw exchange.",
         );
+    } else if test.error_kind.as_deref() == Some("multiple_tool_calls") {
+        f = f.remediation_step(
+            "The model returned more than one native tool call, but the probe requires exactly \
+             one. This is a model/protocol behavior issue rather than an AgentFit parsing error; \
+             try a tool-tuned tag and inspect the raw response with --verbose.",
+        );
     } else if !test.tool_call_produced {
         f = f.remediation_step(
             "The model returned no native tool call. Use a tool-capable model/tag and verify its \

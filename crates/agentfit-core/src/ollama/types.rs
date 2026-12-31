@@ -269,6 +269,10 @@ pub struct ContextFacts {
     pub memory: ContextMemory,
     pub increase_assessment: ContextIncreaseAssessment,
     pub increase_reasons: Vec<String>,
+    /// Always-present caveat: the KV figure is a heuristic upper bound, the
+    /// native window is a ceiling not a recommendation, and "probably safe"
+    /// is not a guarantee.
+    pub estimate_disclaimer: String,
     /// Manual remediation; AgentFit never changes Ollama settings.
     pub recommended_action: String,
 }
@@ -371,8 +375,10 @@ pub struct ToolTestReport {
     /// with valid arguments.
     pub ok: bool,
     pub reachable: bool,
-    /// True when a NATIVE message.tool_calls entry was produced.
+    /// True when exactly one valid NATIVE message.tool_calls entry was produced.
     pub tool_call_produced: bool,
+    /// Number of native `message.tool_calls` entries returned (0, 1 or more).
+    pub native_tool_call_count: usize,
     pub function_name_expected: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub function_name_actual: Option<String>,

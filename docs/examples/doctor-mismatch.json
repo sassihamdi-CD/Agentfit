@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "agentfit_version": "0.1.1",
-  "generated_at": "2026-12-31T01:22:44Z",
+  "agentfit_version": "0.1.2",
+  "generated_at": "2026-12-31T16:14:25Z",
   "command": "doctor",
   "environment": {
     "os": "linux",
@@ -10,7 +10,7 @@
     "logical_cpu_cores": 12,
     "physical_cpu_cores": 6,
     "total_memory_bytes": 16080240640,
-    "available_memory_bytes": 9109856256
+    "available_memory_bytes": 3827544064
   },
   "opencode": {
     "installed": true,
@@ -22,7 +22,7 @@
       {
         "path": "fixtures/opencode/legacy-mismatch.jsonc",
         "layer": "explicit",
-        "precedence": 1000,
+        "precedence": 1,
         "exists": true,
         "format": "jsonc",
         "bytes": 936,
@@ -156,13 +156,14 @@
             "model_size_bytes": 4500000000,
             "size_vram_bytes": 4200000000,
             "system_total_memory_bytes": 16080240640,
-            "system_available_memory_bytes": 9109856256,
+            "system_available_memory_bytes": 3827544064,
             "fully_cpu": false
           },
           "increase_assessment": "uncertain",
           "increase_reasons": [
             "Architecture KV parameters are incomplete; memory cost cannot be estimated."
           ],
+          "estimate_disclaimer": "Heuristic estimate, not a guarantee. The native context window is a hard architecture ceiling, NOT a recommended or automatically achievable setting; whether a larger num_ctx is stable depends on KV-cache quantization, GPU/CPU memory bandwidth, compute speed and model behavior. The fp16 KV figure is an upper bound, and 'probably safe' refers only to rough memory headroom.",
           "recommended_action": "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context."
         },
         "details_available": true
@@ -193,13 +194,14 @@
             "model_size_bytes": 1200000000,
             "size_vram_bytes": 1100000000,
             "system_total_memory_bytes": 16080240640,
-            "system_available_memory_bytes": 9109856256,
+            "system_available_memory_bytes": 3827544064,
             "fully_cpu": false
           },
           "increase_assessment": "uncertain",
           "increase_reasons": [
             "Architecture KV parameters are incomplete; memory cost cannot be estimated."
           ],
+          "estimate_disclaimer": "Heuristic estimate, not a guarantee. The native context window is a hard architecture ceiling, NOT a recommended or automatically achievable setting; whether a larger num_ctx is stable depends on KV-cache quantization, GPU/CPU memory bandwidth, compute speed and model behavior. The fp16 KV figure is an upper bound, and 'probably safe' refers only to rough memory headroom.",
           "recommended_action": "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context."
         },
         "details_available": true
@@ -448,7 +450,7 @@
         "native_context": 32768,
         "running_context": 8192,
         "size_vram_bytes": 4200000000,
-        "system_available_memory_bytes": 9109856256
+        "system_available_memory_bytes": 3827544064
       }
     },
     {
@@ -473,7 +475,7 @@
         "native_context": 8192,
         "running_context": 4096,
         "size_vram_bytes": 1100000000,
-        "system_available_memory_bytes": 9109856256
+        "system_available_memory_bytes": 3827544064
       }
     }
   ],

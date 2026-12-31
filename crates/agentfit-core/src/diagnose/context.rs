@@ -21,13 +21,18 @@ use crate::ollama::types::{
     ContextFacts, ContextIncreaseAssessment, ContextMemory, ModelArch, OllamaModelReport,
     OllamaReport, OllamaRunningReport,
 };
-// ModelDetails is intentionally not imported; tag-level details are not needed here.
-
 /// Ollama's historical built-in default `num_ctx` when neither the Modelfile
 /// nor the request sets one. The authoritative *effective* value is always the
 /// observed `/api/ps` `context_length`; this constant only explains the common
 /// 4096 case.
 pub const OLLAMA_DEFAULT_NUM_CTX: u64 = 4096;
+
+/// Standard caveat attached to every context/memory estimate.
+pub const ESTIMATE_DISCLAIMER: &str = "Heuristic estimate, not a guarantee. The native context \
+     window is a hard architecture ceiling, NOT a recommended or automatically achievable setting; \
+     whether a larger num_ctx is stable depends on KV-cache quantization, GPU/CPU memory bandwidth, \
+     compute speed and model behavior. The fp16 KV figure is an upper bound, and 'probably safe' \
+     refers only to rough memory headroom.";
 
 /// Estimated fp16 KV-cache bytes per token for a transformer architecture.
 ///
@@ -156,6 +161,7 @@ pub fn build_context_facts(
         memory,
         increase_assessment: assessment,
         increase_reasons: reasons,
+        estimate_disclaimer: ESTIMATE_DISCLAIMER.to_string(),
         recommended_action,
     }
 }
@@ -200,12 +206,14 @@ fn assess(
         // Conservative: keep extra KV under half of currently available RAM.
         if extra.saturating_mul(2) <= available_ram {
             reasons.push(format!(
-                "Estimated extra KV ({}) fits comfortably within available RAM ({}).",
+                "Heuristic memory estimate: ~{} extra KV fits within available RAM (~{}); this is \
+                 rough headroom only, not a guarantee of stability or speed.",
                 gib(extra),
                 gib(available_ram)
             ));
             reasons.push(
-                "CPU inference at larger context is slower; verify latency in a real session."
+                "CPU inference at larger context is slower; verify latency and model quality in a \
+                 real session before raising num_ctx."
                     .to_string(),
             );
             ContextIncreaseAssessment::ProbablySafe
@@ -456,6 +464,21 @@ mod tests {
             facts.increase_assessment,
             ContextIncreaseAssessment::ProbablySafe
         );
+    }
+
+    #[test]
+    fn disclaimer_frames_estimate_as_heuristic_not_guarantee() {
+        let m = model();
+        let r = running(4096, 0);
+        let facts = build_context_facts(&m, Some(&r), &env());
+        let text = facts.estimate_disclaimer.to_ascii_lowercase();
+        assert!(text.contains("heuristic"));
+        assert!(text.contains("not a guarantee"));
+        assert!(text.contains("ceiling"));
+        // The assessment reason must not promise safety.
+        let reasons = facts.increase_reasons.join(" ").to_ascii_lowercase();
+        assert!(reasons.contains("heuristic"));
+        assert!(!reasons.contains("guaranteed safe"));
     }
 
     #[test]

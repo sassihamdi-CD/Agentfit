@@ -93,8 +93,10 @@ pub struct ContentCallEvidence {
 /// Result of validating the model's response against the probe contract.
 #[derive(Debug, Clone)]
 pub struct ToolCallValidation {
-    /// True only for a NATIVE message.tool_calls entry.
+    /// True only when exactly one NATIVE message.tool_calls entry exists.
     pub produced: bool,
+    /// Number of native tool-call entries in the response.
+    pub native_count: usize,
     pub actual_name: Option<String>,
     pub name_matches: bool,
     pub arguments_present: bool,
@@ -118,12 +120,11 @@ pub fn validate_response(response: &ChatResponse, required: &[&str]) -> ToolCall
     let done_reason = response.done_reason.clone();
     let completion_tokens = response.eval_count;
 
-    let call: Option<&ToolCall> = message
-        .and_then(|m| m.tool_calls.as_ref())
-        .and_then(|calls| calls.first());
+    let native_calls: Option<&Vec<ToolCall>> = message.and_then(|m| m.tool_calls.as_ref());
+    let native_count = native_calls.map(|calls| calls.len()).unwrap_or(0);
 
-    let Some(call) = call else {
-        // No native tool call: look for a call serialized into content.
+    // Zero native calls: look for a call serialized into content instead.
+    if native_count == 0 {
         let content_call = content
             .as_deref()
             .and_then(|text| detect_content_call(text, required));
@@ -136,6 +137,7 @@ pub fn validate_response(response: &ChatResponse, required: &[&str]) -> ToolCall
 
         return ToolCallValidation {
             produced: false,
+            native_count: 0,
             actual_name: content_call.as_ref().and_then(|c| c.name.clone()),
             name_matches: content_call
                 .as_ref()
@@ -166,7 +168,51 @@ pub fn validate_response(response: &ChatResponse, required: &[&str]) -> ToolCall
             completion_tokens,
             content_call,
         };
-    };
+    }
+
+    // Multiple native calls: the probe contract requires exactly one. Reject
+    // even when the first call is valid (valid-plus-invalid combinations too).
+    if native_count > 1 {
+        let names: Vec<String> = native_calls
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c.function.as_ref().and_then(|f| f.name.clone()))
+            .collect();
+        let first_name = names.first().cloned();
+        let detail = format!(
+            "Expected exactly 1 native tool call but the model returned {native_count} \
+             (names: {}). The synthetic probe accepts a single call; multiple calls are \
+             treated as a failure even if one looks valid.",
+            if names.is_empty() {
+                "<unnamed>".to_string()
+            } else {
+                names.join(", ")
+            }
+        );
+        return ToolCallValidation {
+            produced: false,
+            native_count,
+            actual_name: first_name,
+            name_matches: false,
+            arguments_present: false,
+            arguments_valid_json: false,
+            arguments: None,
+            missing_arguments: required.iter().map(|s| s.to_string()).collect(),
+            required_present: false,
+            ok: false,
+            error_kind: Some("multiple_tool_calls".to_string()),
+            detail: Some(detail),
+            content,
+            done_reason,
+            completion_tokens,
+            content_call: None,
+        };
+    }
+
+    // Exactly one native call.
+    let call = native_calls
+        .and_then(|calls| calls.first())
+        .expect("native_count == 1");
 
     let function = call.function.as_ref();
     let actual_name = function.and_then(|f| f.name.clone());
@@ -222,6 +268,7 @@ pub fn validate_response(response: &ChatResponse, required: &[&str]) -> ToolCall
 
     ToolCallValidation {
         produced: true,
+        native_count: 1,
         actual_name,
         name_matches,
         arguments_present,
@@ -463,6 +510,7 @@ fn skeleton(
         ok: false,
         reachable: true,
         tool_call_produced: false,
+        native_tool_call_count: 0,
         function_name_expected: PROBE_TOOL_NAME.to_string(),
         function_name_actual: None,
         name_matches: false,
@@ -568,6 +616,7 @@ pub async fn run_tool_test(
                 ok: validation.ok,
                 reachable: true,
                 tool_call_produced: validation.produced,
+                native_tool_call_count: validation.native_count,
                 function_name_expected: PROBE_TOOL_NAME.to_string(),
                 function_name_actual: validation.actual_name,
                 name_matches: validation.name_matches,
@@ -789,5 +838,68 @@ mod tests {
         let resp = content_response(text, Some("stop"));
         let v = validate_response(&resp, &[PROBE_REQUIRED_ARG]);
         assert_eq!(v.error_kind.as_deref(), Some("model_declined"));
+    }
+
+    fn native_call(name: &str, args: Value) -> ToolCall {
+        ToolCall {
+            function: Some(ToolCallFunction {
+                name: Some(name.to_string()),
+                arguments: Some(args),
+            }),
+        }
+    }
+
+    #[test]
+    fn rejects_two_valid_native_calls() {
+        let resp = response_with(vec![
+            native_call(PROBE_TOOL_NAME, json!({"message": "a"})),
+            native_call(PROBE_TOOL_NAME, json!({"message": "b"})),
+        ]);
+        let v = validate_response(&resp, &[PROBE_REQUIRED_ARG]);
+        assert!(!v.ok);
+        assert!(
+            !v.produced,
+            "multiple calls must not count as one valid call"
+        );
+        assert_eq!(v.native_count, 2);
+        assert_eq!(v.error_kind.as_deref(), Some("multiple_tool_calls"));
+    }
+
+    #[test]
+    fn rejects_valid_plus_invalid_native_calls() {
+        // First call is perfect; second is a different function with bad args.
+        let resp = response_with(vec![
+            native_call(PROBE_TOOL_NAME, json!({"message": "agentfit-ok"})),
+            native_call("delete_files", json!({"path": "/"})),
+        ]);
+        let v = validate_response(&resp, &[PROBE_REQUIRED_ARG]);
+        assert!(!v.ok, "a valid first call must not excuse the extra call");
+        assert_eq!(v.native_count, 2);
+        assert_eq!(v.error_kind.as_deref(), Some("multiple_tool_calls"));
+        assert!(v.detail.as_deref().unwrap_or("").contains("delete_files"));
+    }
+
+    #[test]
+    fn rejects_multiple_calls_even_when_one_is_malformed() {
+        let resp = response_with(vec![
+            native_call(PROBE_TOOL_NAME, json!({"message": "ok"})),
+            ToolCall {
+                function: Some(ToolCallFunction {
+                    name: Some(PROBE_TOOL_NAME.into()),
+                    arguments: Some(json!("{broken")),
+                }),
+            },
+        ]);
+        let v = validate_response(&resp, &[PROBE_REQUIRED_ARG]);
+        assert_eq!(v.native_count, 2);
+        assert_eq!(v.error_kind.as_deref(), Some("multiple_tool_calls"));
+    }
+
+    #[test]
+    fn exactly_one_native_call_sets_count_one() {
+        let resp = response_with(vec![native_call(PROBE_TOOL_NAME, json!({"message": "ok"}))]);
+        let v = validate_response(&resp, &[PROBE_REQUIRED_ARG]);
+        assert!(v.ok);
+        assert_eq!(v.native_count, 1);
     }
 }

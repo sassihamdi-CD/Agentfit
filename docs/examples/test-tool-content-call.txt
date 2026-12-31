@@ -5,7 +5,7 @@ AgentFit tool-calling probe
 Model:    qwen2.5-coder:3b
 Endpoint: http://127.0.0.1:11501/api/chat
 Result:   FAIL
-Native tool_calls: false; name matches: true; arguments valid JSON: true; required args present: true
+Native tool_calls: false (count: 0); name matches: true; arguments valid JSON: true; required args present: true
 Ollama done_reason: stop
 Completion tokens: 20
 Function name returned: agentfit_ping (expected agentfit_ping)

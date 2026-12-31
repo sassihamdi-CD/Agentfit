@@ -4,6 +4,7 @@
   "ok": false,
   "reachable": true,
   "tool_call_produced": false,
+  "native_tool_call_count": 0,
   "function_name_expected": "agentfit_ping",
   "function_name_actual": "agentfit_ping",
   "name_matches": true,

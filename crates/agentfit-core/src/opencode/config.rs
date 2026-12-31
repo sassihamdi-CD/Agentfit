@@ -590,6 +590,19 @@ pub fn analyze(install: &OpenCodeInstall) -> OpenCodeAnalysis {
         );
     }
 
+    if install
+        .candidates
+        .iter()
+        .any(|c| c.layer == ConfigLayer::OpenCodeEnv)
+    {
+        limitations.push(
+            "OPENCODE_CONFIG is merged as an extra layer between the global and project files. \
+             OpenCode's official docs do not specify this environment variable's precedence; \
+             AgentFit's rank is inferred from OpenCode v2.6.7 `opencode debug config` source ordering."
+                .to_string(),
+        );
+    }
+
     // Both .json and .jsonc in the same directory?
     let mut dirs_with_ext: BTreeMap<PathBuf, Vec<&str>> = BTreeMap::new();
     for f in &files {

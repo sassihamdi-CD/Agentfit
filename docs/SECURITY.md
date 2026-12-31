@@ -50,6 +50,19 @@ Note: `fix` writes the **whole file** (with the surgical edit applied), so
 pre-existing secrets remain in the file exactly as before. They are not
 copied anywhere new, and backup files inherit the original permissions.
 
+### Verbose output
+
+`agentfit test --verbose` (and `doctor --verbose` with a tool probe) prints the
+exact local request and raw model response after a best-effort redaction pass
+covering JSON credential fields, `Authorization: Bearer`, URL userinfo, query
+parameters, `KEY=value`/header assignments and `sk-*` tokens.
+
+**Redaction is not complete or guaranteed.** It cannot understand every
+credential format, and a model response may echo sensitive context. Treat
+verbose output as potentially sensitive: **inspect it before sharing**, and
+prefer the default non-verbose JSON/text reports for bug reports. The verbose
+banner in the output repeats this warning.
+
 ## Safe configuration repair
 
 `agentfit fix` is deliberately conservative:
@@ -69,11 +82,17 @@ copied anywhere new, and backup files inherit the original permissions.
 7. **Post-write validation.** The result is re-parsed and every target pointer
    is checked against the intended value. On failure, the backup is restored
    automatically.
-8. **Rollback command** is printed for every successful apply:
-   `cp '<backup>' '<file>'`.
-9. **Scope limit.** Only numeric `limit.context`, `limit.input` and
-   `limit.output` leaves on existing model entries are auto-edited. AgentFit
-   does not rename models, create providers, change endpoints, or touch Ollama.
+8. **Symlink-safe replacement.** If the config path is a symlink, AgentFit
+   resolves the canonical target and performs backup/temp/rename on the real
+   file in its own directory; the symlink is never replaced by a regular file.
+9. **Atomic same-directory rename.** The temp file is a unique sibling of the
+   resolved target, so the rename is same-volume and atomic on Unix and
+   Windows; a best-effort `fsync` precedes it.
+10. **Rollback command** is printed for every successful apply:
+    `cp '<backup>' '<resolved-file>'`.
+11. **Scope limit.** Only numeric `limit.context`, `limit.input` and
+    `limit.output` leaves on existing model entries are auto-edited. AgentFit
+    does not rename models, create providers, change endpoints, or touch Ollama.
 
 ## Ollama side effects
 

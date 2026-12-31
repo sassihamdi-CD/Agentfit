@@ -65,7 +65,7 @@ OpenCodeAnalysis
 | Field | Type | Notes |
 | --- | --- | --- |
 | `path` | string | Absolute or as-supplied path |
-| `layer` | string enum | `system`, `global`, `project_direct`, `project_dot_opencode`, `explicit` |
+| `layer` | string enum | `system`, `global`, `opencode_env`, `project_direct`, `project_dot_opencode`, `explicit` |
 | `precedence` | integer | Higher wins |
 | `exists` | bool | |
 | `format` | string | `json`, `jsonc`, `unknown` |
@@ -189,21 +189,25 @@ Evidence-based context allocation facts: `native_context`,
 (`model_size_bytes`, `size_vram_bytes`, system RAM, `fully_cpu`),
 `increase_assessment` (`probably_safe` | `uncertain` |
 `memory_constrained` | `not_applicable`), `increase_reasons[]`,
+`estimate_disclaimer` (always-present heuristic/non-guarantee caveat),
 `recommended_action`.
 
 ## `tool_test`
 
 Present when the probe runs. See the example
 [`examples/test-tool.json`](examples/test-tool.json). Key fields: `ok`,
-`tool_call_produced` (native channel only), `name_matches`,
-`arguments_valid_json`, `required_arguments_present`, `missing_arguments[]`,
-`timed_out`, `done_reason`, `completion_tokens`, `message_content`,
-`content_encoded_call` (`detected`, `format`, `name`, `arguments`, ...),
-`raw_request`/`raw_response` (verbose only, redacted), `duration_ms`,
-`scope_notice`.
+`tool_call_produced` (true only for exactly one valid native call),
+`native_tool_call_count` (0/1/N raw `message.tool_calls` length),
+`name_matches`, `arguments_valid_json`, `required_arguments_present`,
+`missing_arguments[]`, `timed_out`, `done_reason`, `completion_tokens`,
+`message_content`, `content_encoded_call` (`detected`, `format`, `name`,
+`arguments`, ...), `raw_request`/`raw_response` (verbose only, redacted),
+`duration_ms`, `scope_notice`.
 
-`error_kind` values: transport — `connect`, `timeout`, `http_status`,
-`api_error`, `decode`; native-call validation — `wrong_function_name`,
+The probe requires **exactly one** native call. `error_kind` values:
+transport — `connect`, `timeout`, `http_status`, `api_error`, `decode`;
+native-call validation — `multiple_tool_calls` (two or more native calls,
+including valid-plus-invalid combinations), `wrong_function_name`,
 `bad_arguments`, `missing_required_arguments`; no-native-call —
 `tool_call_in_content`, `model_declined`, `empty_response`, `truncated`.
 
