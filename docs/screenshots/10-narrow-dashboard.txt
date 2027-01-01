@@ -1,9 +1,10 @@
- A G E N T F I T      ✓ LOCAL-ONLY  v0.2.1
+ A G E N T F I T      ✓ LOCAL-ONLY  v0.3.0
   LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────
  ▲ 4 high-priority issue(s) need attention.
   Top: compaction.keep.tokens is >= the co…
 Next: Enter for what happened, why it matt…
+✓ Ollama 0.40.26-agentfit-fixture · 2 mode…
 ┌─────────┐┌─────────┐┌─────────┐┌─────────┐
 │CRITICAL ││HIGH     ││WARNINGS ││FIXABLE  │
 │0        ││4        ││3        ││3        │
@@ -16,7 +17,6 @@ Next: Enter for what happened, why it matt…
 │  ✗ [HIGH] Configured context exceeds     │
 │       the model's native window          │
 │         CTX_EXCEEDS_NATIVE               │
-│                                          │
 │                                          │
 └──────────────────────────────────────────┘
  ↑↓ findings   Enter details   r report   f…

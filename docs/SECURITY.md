@@ -3,6 +3,22 @@
 AgentFit is a local diagnostic tool. This document describes its data flows,
 trust boundaries and safe-repair guarantees.
 
+## Supported versions
+
+| Version | Security fixes |
+| --- | --- |
+| `0.3.x` | Yes — current release line |
+| `0.2.x` | Best-effort, upgrade to `0.3.x` |
+| `≤ 0.1.x` | No |
+
+## Reporting a vulnerability
+
+Please **do not open a public issue** for security problems. Use GitHub's
+**Security → Report a vulnerability** private advisory form on the
+`AdriForge/agentfit` repository. Include a description, reproduction steps,
+affected version and any proof-of-concept config/response. We aim to
+acknowledge reports within 7 days and to coordinate a fix and disclosure.
+
 ## Data flows
 
 ```text
@@ -104,9 +120,53 @@ banner in the output repeats this warning.
   environment variables or `num_ctx`. Those changes are suggested as manual
   steps only.
 
-## Reporting a vulnerability
+## File-read and export safeguards
 
-This is a local developer tool. If you find a security issue (for example a
-way for a malicious config or Ollama response to trigger code execution or
-secret disclosure), please open a private security advisory or contact the
-maintainers via the repository's security policy before public disclosure.
+- Configuration reads are bounded to **16 MiB** and reject non-regular paths
+  before loading, limiting memory abuse from an oversized or special file.
+- Markdown export **never silently overwrites**: if the chosen path exists, the
+  TUI asks for explicit confirmation (`y/Enter`) before replacing it.
+- The TUI writes only to the export path the user confirms; it never opens a
+  browser, editor or shell.
+
+## Dependency and supply-chain posture
+
+- No `unsafe` code in either crate (verified by source audit).
+- TLS uses `rustls` (no system OpenSSL dependency).
+- `cargo audit` and `cargo deny check` run in CI. At the `0.3.0` audit the
+  only findings were **informational/warning** transitive advisories
+  (`paste` unmaintained, `lru` unsound warnings via `ratatui 0.29`, and the
+  `chrono` maintenance notice) with no fixed upgrade; they are recorded with
+  rationale in `deny.toml` and `.cargo/audit.toml`. There were **no known
+  vulnerable versions** at release time.
+- Release archives are built from the exact tagged source by GitHub Actions,
+  published with SHA-256 checksums (`SHA256SUMS`), and installers verify the
+  checksum before installing.
+
+## Repository history hygiene
+
+An early redaction unit test briefly contained a **prefix fragment** of a
+real provider key (masked here as `sk-apx…`). The full key was never
+committed, the fragment was replaced with a fake sample in commit `65b093a`,
+and the public `0.3.0` history is scrubbed of the fragment. Anyone who had
+access to the pre-scrub local history should still **rotate that provider
+key** as a precaution. Current fixtures contain only obviously fake tokens.
+
+## Remaining limitations (honest scope)
+
+- Redaction is best-effort, not a complete DLP/secret scanner.
+- Repair concurrency is guarded by a read-compare-write check, not an advisory
+  file lock; a writer modifying the file in the tiny apply window is still
+  last-writer-wins (the pre-check closes the practical gap for interactive
+  use).
+- The threat model assumes the local user and their Ollama endpoint are
+  trusted; AgentFit is not a sandbox against a malicious local user.
+- Windows/macOS runtime verification is CI-based for `0.3.0`; the maintainer's
+  hands-on verification was Linux x86_64.
+
+## Reporting a vulnerability (summary)
+
+Use the private GitHub Security Advisory flow described at the top of this
+document rather than a public issue. This is especially important for issues
+such as code execution via a malicious config/Ollama response, path traversal
+in repair/export, or secret disclosure in reports.

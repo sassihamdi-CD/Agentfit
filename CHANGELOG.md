@@ -4,6 +4,58 @@ All notable changes to AgentFit are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project follows
 semantic versioning while pre-1.0 (`0.x` may change the additive JSON schema).
 
+## [0.3.0] — 2027-01-01
+
+Public-release readiness: first-launch experience, safety hardening,
+cross-platform release engineering and contributor/security documentation.
+The diagnostic engine, JSON schema and CLI/exit-code contract are unchanged.
+
+### Added
+
+- **Automatic read-only discovery on first interactive launch.** Bare
+  `agentfit` on a TTY now shows a branded Welcome screen and starts the same
+  nine-stage diagnosis automatically, then opens the dashboard. Esc skips to
+  the menu; startup errors are shown in the recoverable progress view and the
+  menu remains usable. No writes, downloads or extra network requests.
+- **Dashboard integrations strip** with live Ollama version/model/loaded
+  counts and OpenCode version/config-file counts.
+- **Export overwrite protection:** exporting Markdown to an existing path now
+  opens an explicit overwrite confirmation (`y/Enter` / `n/Esc`) instead of
+  silently replacing the file.
+- **Bounded configuration reads** (`fsutil`, 16 MiB cap, regular-file check)
+  used by discovery and the apply re-read guard.
+- **Regression tests** for the stale-plan concurrent-modification guard and
+  for export overwrite/new-file/missing-parent behavior; first-launch and
+  export-confirm state tests. Total **149 tests passing**.
+- **Release engineering:** tag-driven GitHub Actions release workflow building
+  Linux x86_64/ARM64, Windows x86_64 and macOS arm64/x86_64 archives with
+  aggregated `SHA256SUMS`; user installers `scripts/install.sh` and
+  `scripts/install.ps1` (checksum-verified, user-local, no admin);
+  `scripts/package-release.sh`.
+- **CI:** separate fmt/clippy lint job, native test matrix
+  (Linux/Windows/macOS arm64+Intel), and a `cargo audit` + `cargo deny`
+  security job; `deny.toml` and `.cargo/audit.toml` policy.
+- **Documentation:** `ARCHITECTURE.md`, `CONTRIBUTING.md`, `docs/INSTALL.md`,
+  `docs/AUDIT-v0.3.0.md`, `docs/RELEASE-READINESS-v0.3.0.md`, issue/PR
+  templates, refreshed `SECURITY.md`, and new Welcome/overwrite screenshots
+  plus sanitized real-PTY `docs/screenshots/live/` captures.
+
+### Security
+
+- Audited Git history: the full provider key was never committed; a key prefix
+  that briefly appeared in an early redaction test was scrubbed from public
+  history (the working tree was already clean). Key rotation recommended.
+- `cargo audit`: no known vulnerable versions; four transitive
+  unmaintained/unsound *warnings* (via `ratatui 0.29` and the chrono
+  maintenance notice) are documented and ignored with rationale in
+  `deny.toml`/`.cargo/audit.toml`. `cargo deny check` passes.
+
+### Notes
+
+- Only Linux x86_64 was hands-on verified by the maintainer for this release;
+  the other four targets are CI-built/tested and ship only after the release
+  workflow succeeds. See `docs/RELEASE-READINESS-v0.3.0.md`.
+
 ## [0.2.1] — 2027-01-01
 
 Terminal UX and visual-polish release. No diagnostic logic, JSON schema or

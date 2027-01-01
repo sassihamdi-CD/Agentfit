@@ -1,4 +1,4 @@
- A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.3.0
   LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ┌ Menu ──────────────────────────────────────────────────────────┐┌ Details ───────────────────────────────────────────────────────┐
@@ -9,12 +9,12 @@
 │  Review diagnostic report                                      ││Run full diagnosis                                              │
 │  Review and apply recommended fixes                            ││Environment, Ollama, OpenCode and findings                      │
 │  About AgentFit                                                ││                                                                │
-│  Exit                                                          ││No diagnosis yet.                                               │
-│                                                                ││Choose “Run full diagnosis” to begin.                           │
+│  Exit                                                          ││Last diagnosis                                                  │
+│                                                                ││  6 findings · 1 safe fix(es)                                   │
+│                                                                ││  Ollama: reachable                                             │
+│                                                                ││  OpenCode: installed                                           │
 │                                                                ││                                                                │
 │                                                                ││✓ Local-only · no telemetry · no uploads                        │
-│                                                                ││                                                                │
-│                                                                ││                                                                │
 │                                                                ││                                                                │
 │                                                                ││                                                                │
 │                                                                ││                                                                │

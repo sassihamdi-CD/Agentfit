@@ -1,4 +1,4 @@
- A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.3.0
   LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ┌ Fix preview ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -6,7 +6,7 @@
 │input: <unset> → 28672 (basis: derived from existing limits)                                                                      │
 │Note: Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a      │
 │separate input maximum.                                                                                                           │
-│File: /tmp/.tmpJkq2Tr/opencode.jsonc                                                                                              │
+│File: /tmp/.tmp1vzEGg/opencode.jsonc                                                                                              │
 │                                                                                                                                  │
 │Exact diff (all changes for this file apply together; ←/→ scroll):                                                                │
 │@@ -20,14 +20,16 @@                                                                                                               │

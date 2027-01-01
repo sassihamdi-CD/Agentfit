@@ -1,0 +1,161 @@
+# AgentFit v0.3.0 — Release readiness report
+
+Date: 2027-01-01 · Prepared on Linux x86_64 (Rust 1.100.1) · Baseline `cc82452`
+
+This report records what was actually run for the v0.3.0 public-release
+hardening. Commands and outputs are not estimated; items that could **not** be
+executed in this environment are marked as such rather than claimed as
+verified.
+
+## 1. Final quality gates (actual results)
+
+```text
+cargo fmt --all -- --check
+  → FMT PASS
+
+cargo clippy --workspace --all-targets -- -D warnings
+  → Finished, no warnings/errors
+
+cargo test --workspace
+  agentfit (bin) unit/TUI ... 28 passed; 0 failed; 1 ignored
+  tests/cli.rs ..............  8 passed; 0 failed
+  agentfit-core unit ........ 92 passed; 0 failed
+  doctor_and_fix.rs ......... 10 passed; 0 failed
+  mock_ollama.rs ............ 11 passed; 0 failed
+  ─────────────────────────────────────────────
+  TOTAL ..................... 149 passed; 0 failed (1 ignored screenshot generator)
+
+cargo audit
+  → exit 0; 247 crates scanned; no vulnerabilities.
+    Four accepted warnings are pinned in .cargo/audit.toml / deny.toml.
+
+cargo deny check
+  → advisories ok, bans ok, licenses ok, sources ok
+```
+
+The ignored test is the deterministic screenshot generator; it was run
+explicitly with `AGENTFIT_WRITE_SCREENSHOTS=1` and produced 15 `.txt` captures.
+
+## 2. Real-terminal verification
+
+- Release binary `target/release/agentfit` (`agentfit 0.3.0`, ~11 MB) driven
+  under `tmux` 132×44 against the live local Ollama (4 models, OpenCode
+  v2.6.7):
+  - **No input:** Welcome → automatic nine-stage discovery → Dashboard with
+    6 real findings and the integrations strip; `Esc`/`q` path exits `0`.
+  - Finding detail, report viewer and menu captured to
+    `docs/screenshots/live/` (home path sanitized; secret-scanned).
+- **Packaged artifact test:** `scripts/package-release.sh` produced
+  `dist/agentfit-0.3.0-x86_64-unknown-linux-gnu.tar.gz` (3.9 MB). It was
+  extracted to a clean directory and the **extracted** binary was run:
+  - `--version` → `agentfit 0.3.0`
+  - piped no-args → help, exit `0`
+  - `doctor --json` → schema `1.0.0`, version `0.3.0`, 3 findings (offline URL)
+  - PTY dashboard smoke from the extracted binary → dashboard rendered, no panic
+
+## 3. Platform / distribution matrix
+
+| Target | CI workflow | Maintainer hands-on | Release artifact |
+| --- | --- | --- | --- |
+| `x86_64-unknown-linux-gnu` | yes (test) | **Yes** (build, tests, PTY, packaged archive) | tar.gz |
+| `aarch64-unknown-linux-gnu` | release via `cross` | No | tar.gz (CI-built) |
+| `x86_64-pc-windows-msvc` | yes (native runner test) | No | zip (CI-built) |
+| `aarch64-apple-darwin` | yes (macOS 14 runner test) | No | tar.gz (CI-built) |
+| `x86_64-apple-darwin` | yes (macOS 13 runner test) | No | tar.gz (CI-built) |
+
+The CI/release workflows were validated for YAML/shell syntax locally but
+**GitHub Actions was not executed from this environment**. Therefore the
+non-Linux artifacts are *configured and expected*, not personally verified by
+the maintainer. The release workflow only creates the GitHub Release after
+all five build jobs succeed; the maintainer should still smoke-test at least
+one Windows and one macOS archive (or wait for CI test-matrix evidence) before
+announcing broad support.
+
+## 4. Security work performed
+
+- Full source audit → [`AUDIT-v0.3.0.md`](AUDIT-v0.3.0.md).
+- Fixed: export silent-overwrite (now confirmed), unbounded config reads
+  (16 MiB cap), missing stale-plan regression test.
+- Verified: no `unsafe`, no external hosts except configured Ollama, no shell
+  injection in the version probe, symlink-safe atomic repair with rollback.
+- Git history secret scan: full key absent; a key **prefix** in an old test
+  was scrubbed from the public history; key rotation recommended.
+- Dependency policy (`deny.toml`) and audit config added; third-party license
+  inventory in `THIRD_PARTY_LICENSES.md` (all permissive).
+
+## 5. What changed for users
+
+- Bare `agentfit` now performs the read-only check automatically behind a
+  Welcome screen; the menu remains available via Esc.
+- Dashboard adds an integrations line and keeps the verdict/top-action banner.
+- Exporting to an existing file asks before overwriting.
+- No CLI flags, JSON fields, exit codes or repair semantics changed.
+
+## 6. Remaining limitations
+
+- Only Linux x86_64 is hands-on verified; other platforms rely on CI.
+- Repair concurrency is compare-then-write, not file-locked (documented).
+- Redaction is best-effort; verbose output must still be reviewed before
+  sharing.
+- Diff view has no horizontal word-wrap toggle (horizontal scroll instead).
+- TUI uses default/environment config discovery; custom `--config` /
+  `--ollama-url` / `--json` remain CLI-only.
+- Context-memory advice remains heuristic (`docs/LIMITATIONS.md`).
+- Install scripts download from `github.com/AdriForge/agentfit`; if the
+  canonical GitHub owner differs, update `REPO` defaults in
+  `scripts/install.sh`, `scripts/install.ps1`, the README and issue-template
+  links before release.
+
+## 7. Exact release instructions (maintainer)
+
+1. Ensure `master` is clean and the version is `0.3.0` in `Cargo.toml`
+   (workspace package + `agentfit-core` version requirement) and
+   `Cargo.lock`.
+2. Run the gates locally:
+
+   ```bash
+   cargo fmt --all -- --check
+   cargo clippy --workspace --all-targets -- -D warnings
+   cargo test --workspace
+   cargo audit && cargo deny check
+   ```
+
+3. Commit the release and create an annotated tag:
+
+   ```bash
+   git add -A
+   git commit -m "v0.3.0: public release readiness"
+   git tag -a v0.3.0 -m "AgentFit v0.3.0"
+   ```
+
+4. **History scrub (one-time, before first public push):** a pre-scrub bundle
+   is kept outside the repo. If the key-prefix scrub has not already been
+   applied to the branch that will be public, run the documented
+   `git filter-branch` replacement (or publish a fresh squashed history),
+   expire reflogs and `git gc`, then re-run the gates. Do **not** push the
+   pre-scrub backup ref.
+5. Push and let CI pass:
+
+   ```bash
+   git push origin master
+   git push origin v0.3.0
+   ```
+
+   The `Release` workflow builds the five archives, generates `SHA256SUMS`,
+   extracts the `0.3.0` CHANGELOG section and creates the GitHub Release.
+6. After the workflow finishes, download `SHA256SUMS` and one archive per
+   available platform; verify checksums and run `agentfit --version` plus a
+   non-TTY `agentfit doctor` on at least Windows and macOS if possible.
+7. Publish/announce only after the release assets and checksums are present.
+   If a target fails, fix forward with `v0.3.1` rather than replacing a
+   published tag.
+8. Rotate the provider key whose prefix appeared in early history.
+
+### Local archive (already produced for review)
+
+```bash
+VERSION=0.3.0 TARGET=x86_64-unknown-linux-gnu scripts/package-release.sh
+# dist/agentfit-0.3.0-x86_64-unknown-linux-gnu.tar.gz
+```
+
+A source review archive is produced separately with `git archive`.

@@ -1,9 +1,10 @@
- A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.3.0
   LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  ▲ 4 high-priority issue(s) need attention.
   Top: compaction.keep.tokens is >= the configured context
 Next: Enter for what happened, why it matters and the steps.
+✓ Ollama 0.40.26-agentfit-fixture · 2 model(s) · 2 loaded    ✓ OpenCode opencode v2.6.7 · 1 config file(s)
 ┌───────────────────────────────┐┌───────────────────────────────┐┌───────────────────────────────┐┌───────────────────────────────┐
 │CRITICAL                       ││HIGH                           ││WARNINGS                       ││FIXABLE                        │
 │0                              ││4                              ││3                              ││3                              │
@@ -30,7 +31,6 @@ Next: Enter for what happened, why it matters and the steps.
 │         OLLAMA_CONTEXT_ALLOCATION                                                                                                │
 │  • [INFO] Ollama allocates less context than the model's native window                                                           │
 │         OLLAMA_CONTEXT_ALLOCATION                                                                                                │
-│                                                                                                                                  │
 │                                                                                                                                  │
 │                                                                                                                                  │
 │                                                                                                                                  │

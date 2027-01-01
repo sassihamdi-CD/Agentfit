@@ -129,16 +129,20 @@ pub fn apply_plan(plan: &FixPlan) -> ApplyReport {
         let requested = &file_plan.file;
 
         // Guard against the file changing between planning and applying.
-        // Reading through a symlink yields the target's current bytes.
-        let current_disk = match std::fs::read_to_string(requested) {
-            Ok(text) => text,
-            Err(e) => {
-                report
-                    .errors
-                    .push(format!("{}: cannot re-read: {e}", requested.display()));
-                continue;
-            }
-        };
+        // Reading through a symlink yields the target's current bytes. The same
+        // size bound as discovery prevents a swapped-in oversized file from
+        // being fully loaded before the comparison.
+        let current_disk =
+            match crate::fsutil::read_to_string_bounded(requested, crate::fsutil::MAX_CONFIG_BYTES)
+            {
+                Ok(text) => text,
+                Err(e) => {
+                    report
+                        .errors
+                        .push(format!("{}: cannot re-read: {e}", requested.display()));
+                    continue;
+                }
+            };
         if current_disk != file_plan.original {
             report.errors.push(format!(
                 "{}: file changed since the plan was built; re-run `agentfit fix --dry-run`.",
@@ -267,6 +271,7 @@ fn validate_written(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fix::plan::FilePlan;
 
     #[test]
     fn regular_file_resolves_to_itself() {
@@ -299,6 +304,51 @@ mod tests {
                 .file_type()
                 .is_symlink()
         );
+    }
+
+    #[test]
+    fn refuses_to_apply_when_file_changed_after_plan() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("opencode.json");
+        std::fs::write(&file, "ORIGINAL").unwrap();
+
+        let plan = FixPlan {
+            files: vec![FilePlan {
+                file: file.clone(),
+                original: "ORIGINAL".to_string(),
+                proposed: "PROPOSED".to_string(),
+                changes: Vec::new(),
+                diff: String::new(),
+            }],
+            ..Default::default()
+        };
+
+        // Simulate another process editing the file after the plan was built.
+        std::fs::write(&file, "CHANGED-BY-OTHER-PROCESS").unwrap();
+
+        let report = apply_plan(&plan);
+        assert_eq!(report.applied.len(), 0, "nothing should be applied");
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|e| e.contains("changed since the plan")),
+            "expected stale-plan guard error, got {:?}",
+            report.errors
+        );
+        // The concurrent edit is preserved.
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "CHANGED-BY-OTHER-PROCESS"
+        );
+        // The guard trips before any backup is created.
+        let backups: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.contains(".bak-agentfit-"))
+            .collect();
+        assert!(backups.is_empty(), "unexpected backups: {backups:?}");
     }
 
     #[test]

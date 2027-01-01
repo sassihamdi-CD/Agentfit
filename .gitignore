@@ -2,6 +2,9 @@
 /target
 **/*.rs.bk
 
+# Local release packaging output
+/dist
+
 # AgentFit runtime artifacts
 *.bak-agentfit-*
 .agentfit-tmp-*

@@ -1,10 +1,10 @@
- A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.3.0
   LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ┌  Diagnostic report  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │AGENTFIT DIAGNOSTIC REPORT                                                                                                        │
 │                                                                                                                                  │
-│AgentFit 0.2.1 · generated 2027-01-01T02:56:41Z · schema 1.0.0                                                                    │
+│AgentFit 0.3.0 · generated 2027-01-01T14:16:37Z · schema 1.0.0                                                                    │
 │                                                                                                                                  │
 │                                                                                                                                  │
 │Overall assessment                                                                                                                │
@@ -18,7 +18,7 @@
 │──────────────────                                                                                                                │
 │Operating system: linux 24.04 (x86_64)                                                                                            │
 │CPU cores: 12 logical / 6 physical                                                                                                │
-│Memory: 15.0 GiB total · 1.6 GiB available                                                                                        │
+│Memory: 15.0 GiB total · 1.7 GiB available                                                                                        │
 │                                                                                                                                  │
 │                                                                                                                                  │
 │AI environment                                                                                                                    │

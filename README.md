@@ -38,28 +38,52 @@ running value is not exposed by the installed Ollama version, it says
 
 ## Installation
 
-### From source (this repository)
-
-Requirements: Rust stable ≥ 1.85 (edition 2024), Linux/macOS/Windows.
+### Linux / macOS (recommended)
 
 ```bash
-git clone <your-repo-url>/agentfit.git
+curl -fsSL https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.sh | bash
+```
+
+Installs to `~/.local/bin` (no `sudo`), verifies the release checksum, and
+supports `AGENTFIT_VERSION` / `AGENTFIT_INSTALL_DIR`.
+
+### Windows (PowerShell)
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "iwr https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.ps1 -useb | iex"
+```
+
+### Prebuilt binaries
+
+Download a checksum-verified archive from the
+[Releases page](https://github.com/AdriForge/agentfit/releases) for Linux
+x86_64/ARM64, Windows x86_64, macOS Apple Silicon or Intel. See
+[`docs/INSTALL.md`](docs/INSTALL.md) for manual verification, uninstall and
+update steps, and the current platform-verification matrix.
+
+### From source
+
+Requirements: Rust stable ≥ 1.85 (edition 2024).
+
+```bash
+git clone https://github.com/AdriForge/agentfit.git
 cd agentfit
-cargo build --release
-install -m 0755 target/release/agentfit ~/.local/bin/agentfit
-# or: cargo install --path crates/agentfit
+cargo install --path crates/agentfit --locked
+# or: cargo build --release && install -m 0755 target/release/agentfit ~/.local/bin/
 ```
 
 ### Verify
 
 ```bash
 agentfit --version
-agentfit --help
+agentfit            # interactive TUI on a real terminal
+agentfit doctor     # scriptable text diagnosis
 ```
 
 AgentFit works best with a running Ollama (`ollama serve`) and an OpenCode
 configuration under `~/.config/opencode/opencode.json(c)`, but it also runs
-with Ollama stopped — configuration-only checks still execute.
+with Ollama or OpenCode absent — those integrations are reported as missing
+rather than assumed.
 
 ---
 
@@ -97,7 +121,9 @@ agentfit doctor --config ./opencode.jsonc
 ## Interactive terminal app
 
 Running `agentfit` with no subcommand on a real terminal launches the
-Ratatui interface — no commands to memorize:
+Ratatui interface. On first launch it shows a branded welcome and starts a
+**read-only** environment check automatically, then opens the dashboard — no
+commands to memorize and nothing is changed:
 
 ```text
  A G E N T F I T                              ✓ LOCAL-ONLY   v0.2.1
@@ -143,8 +169,20 @@ Ratatui interface — no commands to memorize:
 
 The UI is presentation/orchestration only — it calls the same
 `agentfit-core` functions as the CLI and contains no duplicate diagnostic
-logic. Thirteen deterministic screen captures (wide, narrow, success/failure
-and ASCII fallback) are in [`docs/screenshots/`](docs/screenshots/).
+logic. Fifteen deterministic screen captures (welcome, wide, narrow,
+success/failure, overwrite prompt and ASCII fallback) plus sanitized real-PTY
+captures are in [`docs/screenshots/`](docs/screenshots/).
+
+## Documentation
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — crate/module map, data flow and safety invariants.
+- [`docs/INSTALL.md`](docs/INSTALL.md) — installers, binaries, checksum verification, update/uninstall.
+- [`docs/JSON_SCHEMA.md`](docs/JSON_SCHEMA.md) — stable `doctor --json` schema.
+- [`docs/SECURITY.md`](docs/SECURITY.md) — threat model, redaction limits, repair safety.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — development, tests and PR process.
+- [`docs/AUDIT-v0.3.0.md`](docs/AUDIT-v0.3.0.md) — the v0.3.0 repository audit.
+- [`docs/RELEASE-READINESS-v0.3.0.md`](docs/RELEASE-READINESS-v0.3.0.md) — verification results and release steps.
+- [`CHANGELOG.md`](CHANGELOG.md) — release history.
 
 **No-color / minimal terminals:** set `NO_COLOR` (or `AGENTFIT_NO_COLOR`) to
 remove color and `AGENTFIT_ASCII=1` for ASCII-only glyphs. Primary text uses

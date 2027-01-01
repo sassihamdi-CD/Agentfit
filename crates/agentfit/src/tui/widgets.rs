@@ -230,6 +230,11 @@ pub fn render_footer(f: &mut Frame, area: Rect, app: &App) {
 /// Context-sensitive footer hints.
 pub fn hints_for(screen: Screen) -> Vec<(&'static str, &'static str)> {
     match screen {
+        Screen::Welcome => vec![
+            ("auto", "read-only check starting"),
+            ("Enter", "watch progress"),
+            ("Esc", "skip to menu"),
+        ],
         Screen::Menu => vec![("↑↓/jk", "move"), ("Enter", "select"), ("q", "quit")],
         Screen::Progress => vec![("Esc", "background · back")],
         Screen::Dashboard => vec![
@@ -249,6 +254,7 @@ pub fn hints_for(screen: Screen) -> Vec<(&'static str, &'static str)> {
             ("Esc", "back"),
         ],
         Screen::ExportPrompt => vec![("Enter", "save"), ("Esc", "cancel")],
+        Screen::ExportConfirm => vec![("y/Enter", "overwrite"), ("n/Esc", "cancel")],
         Screen::Models => vec![("↑↓", "select"), ("Enter/t", "test model"), ("Esc", "back")],
         Screen::TestPicker => vec![("↑↓", "select"), ("Enter", "run probe"), ("Esc", "back")],
         Screen::TestRunning => vec![("please wait", "probe in progress")],

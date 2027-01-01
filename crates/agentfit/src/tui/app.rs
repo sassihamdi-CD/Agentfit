@@ -20,12 +20,16 @@ use super::worker::WorkerMsg;
 /// Screens in the application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
+    /// Branded first-launch welcome; automatic read-only discovery starts here.
+    Welcome,
     Menu,
     Progress,
     Dashboard,
     FindingDetail,
     Report,
     ExportPrompt,
+    /// Overwrite confirmation for an export path that already exists.
+    ExportConfirm,
     Models,
     TestPicker,
     TestRunning,
@@ -112,7 +116,10 @@ pub enum Action {
     StartDiagnosis,
     StartTest(String),
     ApplyFixes,
+    /// User requested export to this path (overwrite checked by the loop).
     ExportReport(String),
+    /// User confirmed overwriting the pending export path.
+    ConfirmExport,
 }
 
 /// Main application state.
@@ -152,6 +159,8 @@ pub struct App {
     pub apply_error: Option<String>,
 
     pub export_input: String,
+    /// Path awaiting overwrite confirmation in [`Screen::ExportConfirm`].
+    pub export_pending: Option<String>,
     pub toast: Option<Toast>,
 }
 
@@ -216,6 +225,7 @@ impl App {
             apply_result: None,
             apply_error: None,
             export_input: "agentfit-report.md".to_string(),
+            export_pending: None,
             toast: None,
         }
     }
@@ -316,6 +326,38 @@ impl App {
         }
     }
 
+    /// Configure the automatic read-only discovery shown on the first
+    /// interactive launch.
+    ///
+    /// This performs no writes: it uses the same diagnosis action as menu
+    /// item 1 with default/environment discovery. The event loop executes the
+    /// returned [`Action::StartDiagnosis`].
+    pub fn begin_first_launch(&mut self) -> Action {
+        self.progress = ProgressState::default();
+        self.job = Job::Diagnosis;
+        self.screen = Screen::Welcome;
+        Action::StartDiagnosis
+    }
+
+    /// Move from the export path prompt to the overwrite confirmation.
+    pub fn begin_export_confirm(&mut self, path: String) {
+        self.export_pending = Some(path);
+        self.navigate(Screen::ExportConfirm);
+    }
+
+    /// Finish a successful export and return to the report viewer, removing
+    /// both export screens from the back stack.
+    pub fn finish_export(&mut self) {
+        self.export_pending = None;
+        while matches!(
+            self.history.last(),
+            Some(Screen::ExportPrompt | Screen::ExportConfirm)
+        ) {
+            self.history.pop();
+        }
+        self.screen = Screen::Report;
+    }
+
     /// Handle one key press. Pure state transition + returned side effect.
     pub fn handle_key(&mut self, key: KeyEvent) -> Action {
         // Global Ctrl+C always requests a clean quit.
@@ -392,6 +434,15 @@ impl App {
         let enter = matches!(code, KeyCode::Enter);
 
         match self.screen {
+            Screen::Welcome => {
+                // Enter watches the live progress; Esc/q are handled globally
+                // and skip to the menu while the worker continues.
+                if enter {
+                    self.replace(Screen::Progress);
+                }
+                Action::None
+            }
+
             Screen::Menu => {
                 if down {
                     let len = self.menu_len();
@@ -611,6 +662,24 @@ impl App {
             }
 
             Screen::ExportPrompt => Action::None, // handled earlier
+
+            Screen::ExportConfirm => {
+                if matches!(code, KeyCode::Char('y') | KeyCode::Char('Y')) || enter {
+                    if self.export_pending.is_some() {
+                        Action::ConfirmExport
+                    } else {
+                        // Defensive: nothing pending, return to the prompt.
+                        self.back();
+                        Action::None
+                    }
+                } else if matches!(code, KeyCode::Char('n') | KeyCode::Char('N')) {
+                    self.export_pending = None;
+                    self.back();
+                    Action::None
+                } else {
+                    Action::None
+                }
+            }
         }
     }
 
@@ -657,6 +726,11 @@ impl App {
     pub fn handle_worker(&mut self, msg: WorkerMsg) {
         match msg {
             WorkerMsg::Stage(stage) => {
+                // First real stage event moves the branded welcome to the
+                // nine-stage progress view.
+                if self.screen == Screen::Welcome {
+                    self.replace(Screen::Progress);
+                }
                 self.progress.on_stage(stage);
             }
             WorkerMsg::Detail(detail) => {
@@ -684,7 +758,7 @@ impl App {
                         self.fix_plan = Some(plan);
                         self.report = Some(report);
                         self.progress.finish();
-                        if self.screen == Screen::Progress {
+                        if matches!(self.screen, Screen::Progress | Screen::Welcome) {
                             if let Some(dest) = self.pending_destination.take() {
                                 self.replace(dest);
                             } else {
@@ -700,6 +774,11 @@ impl App {
                     }
                     Err(e) => {
                         self.progress.error = Some(e.clone());
+                        // If the failure arrives while still on the welcome
+                        // screen, reveal the recoverable progress/error view.
+                        if self.screen == Screen::Welcome {
+                            self.replace(Screen::Progress);
+                        }
                         if self.screen != Screen::Progress {
                             self.set_toast(format!("Diagnosis failed: {e}"), true);
                         }

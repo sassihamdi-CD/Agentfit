@@ -9,6 +9,7 @@ pub mod diagnose;
 pub mod engine;
 pub mod env_detect;
 pub mod fix;
+pub mod fsutil;
 pub mod identity;
 pub mod model;
 pub mod ollama;

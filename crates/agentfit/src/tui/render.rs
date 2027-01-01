@@ -34,6 +34,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     };
 
     match app.screen {
+        Screen::Welcome => render_welcome(f, content, app),
         Screen::Menu => render_menu(f, content, app),
         Screen::Progress => render_progress(f, content, app),
         Screen::Dashboard => render_dashboard(f, content, app),
@@ -42,6 +43,10 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::ExportPrompt => {
             render_report(f, content, app);
             render_export_modal(f, content, app);
+        }
+        Screen::ExportConfirm => {
+            render_report(f, content, app);
+            render_export_confirm_modal(f, content, app);
         }
         Screen::About => render_about(f, content, app),
         Screen::Models => render_flows::render_models(f, content, app),
@@ -88,6 +93,97 @@ fn render_toast_bar(f: &mut Frame, area: Rect, app: &App) {
 // ---------------------------------------------------------------------------
 // Menu
 // ---------------------------------------------------------------------------
+
+/// Branded first-launch welcome. Discovery starts automatically from the event
+/// loop; this view only explains what is about to happen and shows liveness.
+fn render_welcome(f: &mut Frame, area: Rect, app: &App) {
+    let theme = &app.theme;
+
+    let width = area.width.saturating_sub(2).min(78);
+    let height = area.height.saturating_sub(0).min(22);
+    let v = Layout::vertical([
+        Constraint::Min(0),
+        Constraint::Length(height),
+        Constraint::Min(0),
+    ])
+    .split(area);
+    let h = Layout::horizontal([
+        Constraint::Min(0),
+        Constraint::Length(width),
+        Constraint::Min(0),
+    ])
+    .split(v[1]);
+    let rect = h[1];
+
+    let status = if app.progress.detail.is_empty() {
+        format!(
+            "{}  Starting automatic read-only check…",
+            app.spinner_frame()
+        )
+    } else {
+        format!("{}  {}", app.spinner_frame(), app.progress.detail)
+    };
+
+    let mut lines: Vec<Line> = vec![
+        Line::from(""),
+        Line::from(Span::styled("A G E N T F I T", theme.wordmark())),
+        Line::from(Span::styled(
+            "Local AI Coding Environment Doctor",
+            theme.bold(theme.accent),
+        )),
+        Line::from(""),
+        Line::from(Span::styled(
+            "Welcome. AgentFit inspects this machine's local AI coding setup and \
+             explains what needs attention — without changing anything.",
+            theme.text_style(),
+        )),
+        Line::from(""),
+        Line::from(Span::styled(
+            "This read-only check will:",
+            theme.bold(theme.title),
+        )),
+        Line::from("  - detect the system and local Ollama runtime"),
+        Line::from("  - list installed models and their context limits"),
+        Line::from("  - inspect running model memory allocation"),
+        Line::from("  - parse OpenCode configuration layers"),
+        Line::from("  - compare configured and native context"),
+        Line::from(""),
+        Line::from(Span::styled(
+            format!(
+                "{} No downloads, no config changes, no telemetry.",
+                theme.symbols.ok
+            ),
+            theme.bold(theme.ok),
+        )),
+        Line::from(""),
+        Line::from(Span::styled(status, theme.bold(theme.warn))),
+        Line::from(Span::styled(
+            "Enter: watch detailed progress   ·   Esc: skip to menu",
+            theme.muted_style(),
+        )),
+    ];
+    // Wrap the prose lines to the modal width so narrow terminals stay tidy.
+    let inner_width = width.saturating_sub(4) as usize;
+    let mut wrapped: Vec<Line> = Vec::new();
+    for line in lines.drain(..) {
+        let text = line.to_string();
+        if text.is_empty() {
+            wrapped.push(Line::from(""));
+            continue;
+        }
+        // Preserve the style of the first span for the wrapped segments.
+        let style = line.spans.first().map(|s| s.style).unwrap_or_default();
+        for seg in widgets::wrap_words(&text, inner_width) {
+            wrapped.push(Line::from(Span::styled(seg, style)));
+        }
+    }
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme.styled(theme.border))
+        .title(Span::styled(" Welcome ", theme.title_style()));
+    f.render_widget(Paragraph::new(wrapped).block(block), rect);
+}
 
 fn render_menu(f: &mut Frame, area: Rect, app: &App) {
     // On narrow terminals stack the menu above the details panel.
@@ -328,7 +424,7 @@ fn render_dashboard(f: &mut Frame, area: Rect, app: &App) {
     };
 
     let layout = Layout::vertical([
-        Constraint::Length(3),
+        Constraint::Length(4),
         Constraint::Length(5),
         Constraint::Min(0),
     ])
@@ -542,6 +638,32 @@ fn render_assessment_banner(
         widgets::fit_line(&next, width.saturating_sub(1)),
         theme.muted_style(),
     )));
+
+    // Detected integrations at a glance (versions, counts, reachability).
+    let ollama = if report.ollama.reachable {
+        format!(
+            "{} Ollama {} · {} model(s) · {} loaded",
+            theme.symbols.ok,
+            report.ollama.version.as_deref().unwrap_or("version?"),
+            report.ollama.models.len(),
+            report.ollama.running.len()
+        )
+    } else {
+        format!("{} Ollama unreachable", theme.symbols.error)
+    };
+    let opencode = if report.opencode.installed {
+        format!(
+            "{} OpenCode {} · {} config file(s)",
+            theme.symbols.ok,
+            report.opencode.version.as_deref().unwrap_or("version?"),
+            report.opencode.files.len()
+        )
+    } else {
+        format!("{} OpenCode not detected", theme.symbols.warn)
+    };
+    let integrations =
+        widgets::fit_line(&format!("{ollama}    {opencode}"), width.saturating_sub(1));
+    lines.push(Line::from(Span::styled(integrations, theme.muted_style())));
 
     f.render_widget(Paragraph::new(lines), area);
 }
@@ -781,4 +903,43 @@ fn render_export_modal(f: &mut Frame, area: Rect, app: &App) {
             .style(app.theme.muted_style()),
         rows[2],
     );
+}
+
+/// Modal shown when the chosen export path already exists.
+fn render_export_confirm_modal(f: &mut Frame, area: Rect, app: &App) {
+    let rect = centered_rect(66, 46, area);
+    f.render_widget(ratatui::widgets::Clear, rect);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(app.theme.bold(app.theme.warn))
+        .title(Span::styled(
+            " Overwrite existing file? ",
+            app.theme.title_style(),
+        ));
+    let inner = block.inner(rect);
+    f.render_widget(block, rect);
+
+    let path = app
+        .export_pending
+        .clone()
+        .unwrap_or_else(|| app.export_input.trim().to_string());
+    let lines = vec![
+        Line::from(""),
+        Line::from(Span::styled(
+            "A file already exists at:",
+            app.theme.text_style(),
+        )),
+        Line::from(Span::styled(
+            widgets::fit_line(&path, inner.width.saturating_sub(2) as usize),
+            app.theme.bold(app.theme.warn),
+        )),
+        Line::from(""),
+        Line::from("Overwrite it with the new Markdown report?"),
+        Line::from(""),
+        Line::from(Span::styled(
+            "  [y / Enter] Overwrite     [n / Esc] Cancel",
+            app.theme.bold(app.theme.ok),
+        )),
+    ];
+    f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
 }

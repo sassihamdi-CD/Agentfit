@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest a new check, repair, platform or workflow improvement.
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the real workflow or mismatch you hit.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should AgentFit detect, explain or do?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Diagnostic rule
+        - Tool-call probe
+        - Repair / backup / rollback
+        - Terminal UI
+        - CLI / JSON output
+        - Installation / release
+        - Documentation
+        - Other
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety consideration
+      options:
+        - label: This does not require AgentFit to contact non-local services or modify files without explicit approval.

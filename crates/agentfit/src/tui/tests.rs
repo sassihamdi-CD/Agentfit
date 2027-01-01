@@ -10,8 +10,9 @@ use ratatui::backend::TestBackend;
 use agentfit_core::DoctorReport;
 use agentfit_core::fix::{AppliedFile, ApplyReport};
 
-use crate::tui::app::{Action, App, Screen};
+use crate::tui::app::{Action, App, Job, Screen};
 use crate::tui::worker::WorkerMsg;
+use agentfit_core::progress::Stage;
 
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
@@ -433,6 +434,88 @@ fn tool_result_renders_success_and_categories() {
     assert!(out.contains("omitted one or more required arguments"));
 }
 
+// --- First-launch welcome + automatic discovery ---------------------------
+
+#[test]
+fn first_launch_starts_welcome_and_routes_to_dashboard() {
+    let mut app = App::new();
+    let action = app.begin_first_launch();
+    assert!(matches!(action, Action::StartDiagnosis));
+    assert_eq!(app.screen, Screen::Welcome);
+    assert_eq!(app.job, Job::Diagnosis);
+
+    // First real stage event reveals the nine-stage progress view.
+    app.handle_worker(WorkerMsg::Stage(Stage::Environment));
+    assert_eq!(app.screen, Screen::Progress);
+
+    // Completion lands on the dashboard with a real report.
+    app.handle_worker(WorkerMsg::Diagnosis(Ok(sample_report())));
+    assert_eq!(app.screen, Screen::Dashboard);
+    assert!(app.report.is_some());
+}
+
+#[test]
+fn welcome_keys_skip_or_watch() {
+    let mut app = App::new();
+    app.begin_first_launch();
+    app.handle_key(key(KeyCode::Enter));
+    assert_eq!(app.screen, Screen::Progress);
+
+    let mut app = App::new();
+    app.begin_first_launch();
+    app.handle_key(key(KeyCode::Esc));
+    assert_eq!(app.screen, Screen::Menu);
+    assert!(!app.should_quit, "Esc from welcome backs out, not quits");
+}
+
+#[test]
+fn welcome_renders_branding_and_read_only_notice() {
+    let mut app = App::new();
+    app.begin_first_launch();
+    let out = render(&app, 100, 28);
+    let flat = out.replace(' ', "");
+    assert!(flat.contains("AGENTFIT"));
+    assert!(out.contains("read-only") || out.contains("Read-only"));
+    assert!(out.contains("No downloads"));
+}
+
+// --- Export overwrite confirmation ----------------------------------------
+
+#[test]
+fn export_overwrite_confirmation_flow() {
+    let mut app = App::new();
+    app.report = Some(Arc::new(sample_report()));
+    app.screen = Screen::Report;
+    app.navigate(Screen::ExportPrompt);
+
+    // The event loop asks for confirmation when the path exists.
+    app.begin_export_confirm("/tmp/existing-report.md".to_string());
+    assert_eq!(app.screen, Screen::ExportConfirm);
+
+    // "n" cancels back to the path prompt without confirming.
+    app.handle_key(key(KeyCode::Char('n')));
+    assert_eq!(app.screen, Screen::ExportPrompt);
+    assert!(app.export_pending.is_none());
+
+    // Re-open and confirm with "y".
+    app.begin_export_confirm("/tmp/existing-report.md".to_string());
+    let action = app.handle_key(key(KeyCode::Char('y')));
+    assert!(matches!(action, Action::ConfirmExport));
+
+    // After a successful write the flow returns to the report viewer.
+    app.finish_export();
+    assert_eq!(app.screen, Screen::Report);
+    assert!(app.export_pending.is_none());
+}
+
+#[test]
+fn export_confirm_enter_also_confirms() {
+    let mut app = App::new();
+    app.begin_export_confirm("/tmp/x.md".to_string());
+    let action = app.handle_key(key(KeyCode::Enter));
+    assert!(matches!(action, Action::ConfirmExport));
+}
+
 // --- Deterministic screenshot generation (run explicitly) ------------------
 //
 // AGENTFIT_WRITE_SCREENSHOTS=1 cargo test -p agentfit --bin agentfit \
@@ -483,6 +566,11 @@ fn generate_screenshots() {
         println!("wrote {name} ({bytes} bytes)");
     }
 
+    // 00 first-launch welcome (auto discovery starts from this screen).
+    let mut welcome = App::new();
+    welcome.begin_first_launch();
+    save(&dir, "00-welcome.txt", rows(&welcome, 132, 44));
+
     // 01 main menu (fresh app, welcome/details panel).
     save(&dir, "01-menu.txt", rows(&App::new(), 132, 44));
 
@@ -529,6 +617,14 @@ fn generate_screenshots() {
     app.handle_key(key(KeyCode::Char('f')));
     app.handle_key(key(KeyCode::Enter));
     save(&dir, "08-fix-preview.txt", rows(&app, 132, 44));
+
+    // 08b export overwrite confirmation (report behind the modal).
+    let mut app = App::new();
+    load_sample(&mut app);
+    app.screen = Screen::Report;
+    app.export_pending = Some("/home/developer/agentfit-report.md".to_string());
+    app.screen = Screen::ExportConfirm;
+    save(&dir, "08b-export-confirm.txt", rows(&app, 132, 44));
 
     // 09 narrow menu.
     save(&dir, "09-narrow-menu.txt", rows(&App::new(), 42, 16));

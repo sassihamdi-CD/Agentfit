@@ -245,7 +245,10 @@ pub fn load_files(candidates: &[ConfigCandidate]) -> Vec<LoadedConfigFile> {
             continue;
         }
 
-        let raw = match std::fs::read_to_string(&candidate.path) {
+        let raw = match crate::fsutil::read_to_string_bounded(
+            &candidate.path,
+            crate::fsutil::MAX_CONFIG_BYTES,
+        ) {
             Ok(text) => text,
             Err(e) => {
                 let error = ConfigParseError {

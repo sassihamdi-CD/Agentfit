@@ -78,6 +78,12 @@ fn run_loop(
     let mut app = App::new();
     let (tx, rx) = mpsc::channel::<WorkerMsg>();
 
+    // First interactive launch: branded welcome + automatic read-only
+    // discovery. The action is the same diagnosis the menu starts; failures
+    // are surfaced in the UI rather than aborting the TUI.
+    let initial = app.begin_first_launch();
+    execute_action(initial, &mut app, &tx);
+
     loop {
         terminal.draw(|frame| render::draw(frame, &app))?;
 
@@ -87,7 +93,7 @@ fn run_loop(
             if let Event::Key(key) = event::read()? {
                 if key.kind == KeyEventKind::Press {
                     let action = app.handle_key(key);
-                    execute_action(action, &mut app, &tx)?;
+                    execute_action(action, &mut app, &tx);
                 }
             }
         }
@@ -104,17 +110,26 @@ fn run_loop(
     Ok(())
 }
 
-fn execute_action(
-    action: Action,
-    app: &mut App,
-    tx: &Sender<WorkerMsg>,
-) -> Result<(), Box<dyn std::error::Error>> {
+/// Perform a side effect. All fallible operations are converted into toasts or
+/// in-screen errors so the event loop itself never returns an error during
+/// normal use; the terminal is therefore always restored by `run`.
+fn execute_action(action: Action, app: &mut App, tx: &Sender<WorkerMsg>) {
     match action {
         Action::None | Action::Quit => {}
-        Action::StartDiagnosis => {
-            let request = DoctorRequest::from_env().map_err(|e| e.to_string())?;
-            worker::spawn_diagnosis(tx.clone(), request);
-        }
+        Action::StartDiagnosis => match DoctorRequest::from_env() {
+            Ok(request) => worker::spawn_diagnosis(tx.clone(), request),
+            Err(e) => {
+                // Reset the optimistic job/welcome state so the user can retry
+                // from the menu or read the recoverable error.
+                let message = e.to_string();
+                app.job = app::Job::Idle;
+                app.progress.error = Some(message.clone());
+                if app.screen == app::Screen::Welcome {
+                    app.replace(app::Screen::Progress);
+                }
+                app.set_toast(format!("Could not start diagnosis: {message}"), true);
+            }
+        },
         Action::StartTest(model) => {
             worker::spawn_test(tx.clone(), model);
         }
@@ -126,16 +141,41 @@ fn execute_action(
             }
         }
         Action::ExportReport(path) => {
-            if let Some(report) = &app.report {
-                match report::export_markdown(report, Path::new(&path)) {
-                    Ok(bytes) => {
-                        app.set_toast(format!("Exported {bytes} bytes to {path}"), false);
-                        app.back();
-                    }
-                    Err(e) => app.set_toast(format!("Export failed: {e}"), true),
+            let Some(report) = app.report.clone() else {
+                app.set_toast("No report available to export.", true);
+                return;
+            };
+            match report::export_report(&report, Path::new(&path), false) {
+                Ok(report::ExportOutcome::Written(bytes)) => {
+                    app.set_toast(format!("Exported {bytes} bytes to {path}"), false);
+                    app.finish_export();
                 }
+                Ok(report::ExportOutcome::AlreadyExists) => {
+                    app.begin_export_confirm(path);
+                }
+                Err(e) => app.set_toast(format!("Export failed: {e}"), true),
+            }
+        }
+        Action::ConfirmExport => {
+            let Some(path) = app.export_pending.clone() else {
+                app.set_toast("No export path pending.", true);
+                return;
+            };
+            let Some(report) = app.report.clone() else {
+                app.set_toast("No report available to export.", true);
+                return;
+            };
+            match report::export_report(&report, Path::new(&path), true) {
+                Ok(report::ExportOutcome::Written(bytes)) => {
+                    app.set_toast(format!("Exported {bytes} bytes to {path}"), false);
+                    app.finish_export();
+                }
+                Ok(report::ExportOutcome::AlreadyExists) => {
+                    // overwrite=true always writes; this is unreachable.
+                    app.set_toast("Export failed: file still exists.", true);
+                }
+                Err(e) => app.set_toast(format!("Export failed: {e}"), true),
             }
         }
     }
-    Ok(())
 }

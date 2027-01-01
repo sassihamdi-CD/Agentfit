@@ -1,0 +1,44 @@
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.3.0
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+                           ┌ Welcome ───────────────────────────────────────────────────────────────────┐
+                           │                                                                            │
+                           │A G E N T F I T                                                             │
+                           │Local AI Coding Environment Doctor                                          │
+                           │                                                                            │
+                           │Welcome. AgentFit inspects this machine's local AI coding setup and         │
+                           │explains what needs attention — without changing anything.                  │
+                           │                                                                            │
+                           │This read-only check will:                                                  │
+                           │- detect the system and local Ollama runtime                                │
+                           │- list installed models and their context limits                            │
+                           │- inspect running model memory allocation                                   │
+                           │- parse OpenCode configuration layers                                       │
+                           │- compare configured and native context                                     │
+                           │                                                                            │
+                           │✓ No downloads, no config changes, no telemetry.                            │
+                           │                                                                            │
+                           │⠋ Starting automatic read-only check…                                       │
+                           │Enter: watch detailed progress · Esc: skip to menu                          │
+                           │                                                                            │
+                           │                                                                            │
+                           └────────────────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+
+
+
+ auto read-only check starting   Enter watch progress   Esc skip to menu

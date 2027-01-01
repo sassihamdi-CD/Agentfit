@@ -641,11 +641,31 @@ pub fn to_markdown(r: &DoctorReport) -> String {
     md
 }
 
-/// Write the Markdown report to `path`, returning the byte count written.
-pub fn export_markdown(r: &DoctorReport, path: &std::path::Path) -> std::io::Result<usize> {
+/// Outcome of an export attempt with overwrite protection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportOutcome {
+    /// The file did not exist (or overwrite was approved) and was written.
+    Written(usize),
+    /// The path already exists and overwrite was not approved; nothing written.
+    AlreadyExists,
+}
+
+/// Write the Markdown report to `path`.
+///
+/// When `overwrite` is false and `path` already exists, this returns
+/// [`ExportOutcome::AlreadyExists`] without touching the file, so an
+/// accidental Enter cannot destroy an existing report or unrelated file.
+pub fn export_report(
+    r: &DoctorReport,
+    path: &std::path::Path,
+    overwrite: bool,
+) -> std::io::Result<ExportOutcome> {
+    if path.exists() && !overwrite {
+        return Ok(ExportOutcome::AlreadyExists);
+    }
     let md = to_markdown(r);
     std::fs::write(path, md.as_bytes())?;
-    Ok(md.len())
+    Ok(ExportOutcome::Written(md.len()))
 }
 
 #[cfg(test)]
@@ -696,5 +716,39 @@ mod tests {
             let why = why_matters(&f.id);
             assert!(!why.is_empty(), "missing explanation for {}", f.id);
         }
+    }
+
+    #[test]
+    fn export_refuses_existing_file_until_overwrite_approved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("report.md");
+        std::fs::write(&path, "original").unwrap();
+        let r = sample();
+
+        let blocked = export_report(&r, &path, false).unwrap();
+        assert_eq!(blocked, ExportOutcome::AlreadyExists);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "original");
+
+        let written = export_report(&r, &path, true).unwrap();
+        assert!(matches!(written, ExportOutcome::Written(n) if n > 0));
+        assert!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("AGENTFIT DIAGNOSTIC REPORT")
+        );
+
+        // A missing parent directory is an error, not a panic.
+        let missing_parent = dir.path().join("nested").join("report.md");
+        assert!(export_report(&r, &missing_parent, false).is_err());
+    }
+
+    #[test]
+    fn export_creates_new_file_without_confirmation() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("new-report.md");
+        let r = sample();
+        let out = export_report(&r, &path, false).unwrap();
+        assert!(matches!(out, ExportOutcome::Written(_)));
+        assert!(path.exists());
     }
 }
