@@ -1,4 +1,4 @@
- A G E N T F I T          ✓ LOCAL-ONLY  v0.3.0
+ A G E N T F I T          ✓ LOCAL-ONLY  v0.3.1
   LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────
 ┌  Diagnostic report  ─────────────────────────┐

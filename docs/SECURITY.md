@@ -15,7 +15,7 @@ trust boundaries and safe-repair guarantees.
 
 Please **do not open a public issue** for security problems. Use GitHub's
 **Security → Report a vulnerability** private advisory form on the
-`AdriForge/agentfit` repository. Include a description, reproduction steps,
+`sassihamdi-CD/Agentfit` repository. Include a description, reproduction steps,
 affected version and any proof-of-concept config/response. We aim to
 acknowledge reports within 7 days and to coordinate a fix and disclosure.
 

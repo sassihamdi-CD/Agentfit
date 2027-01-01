@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/AdriForge/agentfit/security/advisories/new
+    url: https://github.com/sassihamdi-CD/Agentfit/security/advisories/new
     about: Report security issues privately via GitHub Security Advisories, not a public issue.
   - name: Documentation
-    url: https://github.com/AdriForge/agentfit/tree/master/docs
+    url: https://github.com/sassihamdi-CD/Agentfit/tree/master/docs
     about: Architecture, installation, security and release docs.

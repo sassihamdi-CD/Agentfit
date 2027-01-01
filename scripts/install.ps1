@@ -6,7 +6,7 @@
 # privileges are required.
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -c "iwr https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.ps1 -useb | iex"
+#   powershell -ExecutionPolicy Bypass -c "iwr https://raw.githubusercontent.com/sassihamdi-CD/Agentfit/master/scripts/install.ps1 -useb | iex"
 #
 # Or from a cloned checkout:
 #   .\scripts\install.ps1
@@ -19,7 +19,7 @@
 param(
     [string]$Version = $env:AGENTFIT_VERSION,
     [string]$InstallDir = $env:AGENTFIT_INSTALL_DIR,
-    [string]$Repo = $(if ($env:AGENTFIT_REPO) { $env:AGENTFIT_REPO } else { "AdriForge/agentfit" }),
+    [string]$Repo = $(if ($env:AGENTFIT_REPO) { $env:AGENTFIT_REPO } else { "sassihamdi-CD/Agentfit" }),
     [switch]$TestPathOnly
 )
 

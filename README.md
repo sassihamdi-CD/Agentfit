@@ -1,47 +1,94 @@
 # AgentFit
 
-**Local Agent Configuration Doctor for Ollama + OpenCode.**
+<p align="center">
+  <img src="docs/assets/agentfit-banner.jpg"
+       alt="AgentFit — Local AI Coding Environment Doctor"
+       width="100%">
+</p>
 
-AgentFit diagnoses the common, frustrating failure mode of local coding agents:
-the Ollama server, the model's real context window, the context Ollama actually
-allocates at runtime, and OpenCode's configured limits disagree — and nobody
-notices until sessions truncate, tool calls fail, or requests 404.
+<p align="center">
+  <strong>Diagnose · Test · Inspect · Repair</strong>
+  <br>
+  Make your local AI coding environment reliable.
+</p>
 
-It is a small, focused, fully local CLI. It does **not** call external LLMs,
-send telemetry, upload configs, run tools, or change Ollama service settings.
+<p align="center">
+  <a href="https://github.com/sassihamdi-CD/Agentfit/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/sassihamdi-CD/Agentfit/ci.yml?branch=master&style=flat-square&label=CI" alt="CI status">
+  </a>
+  <img src="https://img.shields.io/badge/Rust-1.85%2B-orange?style=flat-square" alt="Rust 1.85+">
+  <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-blue?style=flat-square" alt="Linux, macOS and Windows">
+  <img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-lightgrey?style=flat-square" alt="MIT or Apache 2.0 license">
+</p>
 
-```text
-agentfit doctor                 # human-readable diagnosis
-agentfit doctor --json          # stable machine-readable report
-agentfit test <model>           # harmless synthetic tool-call probe
-agentfit fix --dry-run          # show exact config changes (default)
-agentfit fix --apply            # backup, confirm, then repair OpenCode config
-```
+AgentFit is a **local AI coding environment doctor for Ollama and OpenCode**.
 
----
+It detects configuration mismatches that can make local coding agents unreliable: incorrect context limits, unavailable models, runtime allocation differences and incompatible model settings.
+
+It helps you understand what's wrong, test native model tool-calling, inspect the local runtime and review safe configuration repairs.
+
+**Local-first by design.** No telemetry, no external LLM APIs, no configuration uploads and no automatic modifications.
+
+## What AgentFit does
+
+| Capability | What it does |
+| --- | --- |
+| **Diagnose** | Compare model context, Ollama runtime allocation and OpenCode configuration. Identify inconsistencies and missing settings. |
+| **Test** | Probe whether an Ollama model produces a valid native tool call. |
+| **Inspect** | Explore locally available models, model metadata and runtime context information. |
+| **Repair** | Preview exact OpenCode configuration changes before applying them with confirmation, backup and validation. |
+
+## See it in action
+
+The following previews are rendered from the canonical Ratatui TestBackend captures using committed fixtures. They demonstrate the interface and example diagnostic states; they are not recordings of a live user environment.
+
+<p align="center">
+  <img src="docs/assets/tui-dashboard.png"
+       alt="AgentFit diagnostic dashboard showing findings and severity summaries"
+       width="100%">
+</p>
+
+<details>
+  <summary><strong>Explore the model inspector, tool-call test and repair preview</strong></summary>
+
+  **Model and runtime inspector**
+
+  <img src="docs/assets/tui-models.png"
+       alt="AgentFit model inspector showing native and running context"
+       width="100%">
+
+  **Native tool-call validation**
+
+  <img src="docs/assets/tui-tool-test.png"
+       alt="AgentFit native tool-call validation result"
+       width="100%">
+
+  **Safe repair preview**
+
+  <img src="docs/assets/tui-fix-preview.png"
+       alt="AgentFit exact configuration repair diff before applying changes"
+       width="100%">
+
+</details>
 
 ## Why context numbers disagree
 
-Three different context numbers exist, and AgentFit keeps them separate:
+Local AI environments can expose three different context values. Treating them as interchangeable can cause truncation, failed requests or unexpected model behavior.
 
 | Number | Source | Meaning |
 | --- | --- | --- |
-| **Native context** | `POST /api/show` → `model_info.<arch>.context_length` | The model architecture's trained maximum. A hard ceiling. |
-| **Allocated / running context** | `GET /api/ps` → `context_length` (when the server exposes it), or Modelfile `num_ctx` | What Ollama actually allocates for the loaded model. Often much smaller than native. |
-| **OpenCode limit** | `limit.context` / `limit.input` / `limit.output` in `opencode.json(c)` | What OpenCode *assumes*. If larger than the allocation, requests can overflow. |
+| **Native context** | Ollama `/api/show` → `model_info.<arch>.context_length` | The model architecture's trained maximum. A hard ceiling. |
+| **Allocated / running context** | Ollama `/api/ps` → `context_length`, when exposed, or Modelfile `num_ctx` | What Ollama actually allocates for the loaded model. |
+| **OpenCode limit** | `limit.context`, `limit.input` and `limit.output` in `opencode.json(c)` | What OpenCode assumes the model can accept and generate. |
 
-AgentFit never treats the native window as the running allocation. When the
-running value is not exposed by the installed Ollama version, it says
-**unknown** instead of guessing.
-
----
+AgentFit does not treat the native context window as the running allocation. When the installed Ollama version does not expose the running value, AgentFit reports **unknown** rather than guessing.
 
 ## Installation
 
 ### Linux / macOS (recommended)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/sassihamdi-CD/Agentfit/master/scripts/install.sh | bash
 ```
 
 Installs to `~/.local/bin` (no `sudo`), verifies the release checksum, and
@@ -50,13 +97,13 @@ supports `AGENTFIT_VERSION` / `AGENTFIT_INSTALL_DIR`.
 ### Windows (PowerShell)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "iwr https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.ps1 -useb | iex"
+powershell -ExecutionPolicy Bypass -c "iwr https://raw.githubusercontent.com/sassihamdi-CD/Agentfit/master/scripts/install.ps1 -useb | iex"
 ```
 
 ### Prebuilt binaries
 
 Download a checksum-verified archive from the
-[Releases page](https://github.com/AdriForge/agentfit/releases) for Linux
+[Releases page](https://github.com/sassihamdi-CD/Agentfit/releases) for Linux
 x86_64/ARM64, Windows x86_64, macOS Apple Silicon or Intel. See
 [`docs/INSTALL.md`](docs/INSTALL.md) for manual verification, uninstall and
 update steps, and the current platform-verification matrix.
@@ -66,7 +113,7 @@ update steps, and the current platform-verification matrix.
 Requirements: Rust stable ≥ 1.85 (edition 2024).
 
 ```bash
-git clone https://github.com/AdriForge/agentfit.git
+git clone https://github.com/sassihamdi-CD/Agentfit.git
 cd agentfit
 cargo install --path crates/agentfit --locked
 # or: cargo build --release && install -m 0755 target/release/agentfit ~/.local/bin/
