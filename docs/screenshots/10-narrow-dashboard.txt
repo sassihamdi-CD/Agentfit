@@ -1,0 +1,22 @@
+ A G E N T F I T      ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────
+ ▲ 4 high-priority issue(s) need attention.
+  Top: compaction.keep.tokens is >= the co…
+Next: Enter for what happened, why it matt…
+┌─────────┐┌─────────┐┌─────────┐┌─────────┐
+│CRITICAL ││HIGH     ││WARNINGS ││FIXABLE  │
+│0        ││4        ││3        ││3        │
+│         ││         ││         ││         │
+└─────────┘└─────────┘└─────────┘└─────────┘
+┌ Findings (10) · Enter ───────────────────┐
+│▸ ✗ [HIGH] compaction.keep.tokens is      │
+│       >= the configured context          │
+│         COMPACTION_KEEP_TOO_LARGE        │
+│  ✗ [HIGH] Configured context exceeds     │
+│       the model's native window          │
+│         CTX_EXCEEDS_NATIVE               │
+│                                          │
+│                                          │
+└──────────────────────────────────────────┘
+ ↑↓ findings   Enter details   r report   f…

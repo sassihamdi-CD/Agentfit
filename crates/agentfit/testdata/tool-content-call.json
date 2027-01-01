@@ -1,0 +1,43 @@
+{
+  "model": "qwen2.5-coder:3b",
+  "endpoint": "http://127.0.0.1:11501/api/chat",
+  "ok": false,
+  "reachable": true,
+  "tool_call_produced": false,
+  "native_tool_call_count": 0,
+  "function_name_expected": "agentfit_ping",
+  "function_name_actual": "agentfit_ping",
+  "name_matches": true,
+  "arguments_present": true,
+  "arguments_valid_json": true,
+  "arguments": {
+    "message": "agentfit-ok"
+  },
+  "required_arguments": [
+    "message"
+  ],
+  "missing_arguments": [],
+  "required_arguments_present": true,
+  "timed_out": false,
+  "error_kind": "tool_call_in_content",
+  "error_message": "Model serialized the call into message content (bare_json) instead of the native tool_calls field; Ollama/OpenCode only execute native calls. The embedded call itself looks well formed, but the channel is unsupported by the runtime.",
+  "duration_ms": 0,
+  "capabilities_from_show": [],
+  "done_reason": "stop",
+  "completion_tokens": 20,
+  "message_content": "{\"name\": \"agentfit_ping\", \"arguments\": {\"message\": \"agentfit-ok\"}}",
+  "content_encoded_call": {
+    "detected": true,
+    "format": "bare_json",
+    "name": "agentfit_ping",
+    "arguments": {
+      "message": "agentfit-ok"
+    },
+    "arguments_valid_json": true,
+    "name_matches": true,
+    "required_arguments_present": true,
+    "missing_arguments": [],
+    "explanation": "The model placed the call in message.content; Ollama and the OpenAI-compatible adapter only expose native message.tool_calls, so runtimes will not execute it."
+  },
+  "scope_notice": "This probes Ollama's native /api/chat endpoint only. It does not test the OpenCode provider adapter, prompt templating inside OpenCode, or end-to-end agent tool execution."
+}

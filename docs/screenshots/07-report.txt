@@ -1,0 +1,44 @@
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌  Diagnostic report  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│AGENTFIT DIAGNOSTIC REPORT                                                                                                        │
+│                                                                                                                                  │
+│AgentFit 0.2.1 · generated 2026-12-31T16:14:25Z · schema 1.0.0                                                                    │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│Overall assessment                                                                                                                │
+│──────────────────                                                                                                                │
+│0 critical and 4 high-priority problem(s) need attention.                                                                         │
+│0 critical · 4 high · 0 medium · 3 low · 3 info · 3 safe fix(es) available                                                        │
+│Overall status: PROBLEMS                                                                                                          │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│System information                                                                                                                │
+│──────────────────                                                                                                                │
+│Operating system: linux 24.04 (x86_64)                                                                                            │
+│CPU cores: 12 logical / 6 physical                                                                                                │
+│Memory: 15.0 GiB total · 3.6 GiB available                                                                                        │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│AI environment                                                                                                                    │
+│──────────────                                                                                                                    │
+│Ollama: reachable (version 0.40.26-agentfit-fixture) at http://127.0.0.1:11500                                                    │
+│OpenCode: opencode v2.6.7 (/tmp/opencode/agentfit-demo/bin/opencode)                                                              │
+│Config directory: /tmp/opencode/agentfit-demo/home/.config/opencode (exists)                                                      │
+│Effective config confidence: high                                                                                                 │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│Installed and running models                                                                                                      │
+│────────────────────────────                                                                                                      │
+│demo-coder:7b  (4.2 GiB, 7B Q4_K_M)                                                                                               │
+│Native context: 32768 · Modelfile num_ctx: 8192 · Capabilities: completion, tools                                                 │
+│Running allocation: 8192 tokens [modelfile_num_ctx] · increase assessment: uncertain (GPU/VRAM or missing evidence)               │
+│demo-small:latest  (1.1 GiB, 1.5B Q4_0)                                                                                           │
+│Native context: 8192 · Modelfile num_ctx: 4096 · Capabilities: completion                                                         │
+│Running allocation: 4096 tokens [modelfile_num_ctx] · increase assessment: uncertain (GPU/VRAM or missing evidence)               │
+│Currently loaded                                                                                                                  │
+│demo-coder:7b · context 8192 · VRAM 3.9 GiB                                                                                       │
+│demo-small:latest · context 4096 · VRAM 1.0 GiB                                                                                   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓/PgUp/PgDn scroll   e export .md   Esc back

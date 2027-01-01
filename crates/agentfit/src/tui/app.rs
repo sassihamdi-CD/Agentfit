@@ -141,11 +141,13 @@ pub struct App {
     pub test_scroll: usize,
 
     pub opencode_scroll: usize,
+    pub about_scroll: usize,
 
     pub fix_plan: Option<FixPlan>,
     pub fix_items: Vec<FixItem>,
     pub selected_fix: usize,
     pub fix_scroll: usize,
+    pub fix_h_scroll: usize,
     pub apply_result: Option<ApplyReport>,
     pub apply_error: Option<String>,
 
@@ -205,10 +207,12 @@ impl App {
             test_error: None,
             test_scroll: 0,
             opencode_scroll: 0,
+            about_scroll: 0,
             fix_plan: None,
             fix_items: Vec::new(),
             selected_fix: 0,
             fix_scroll: 0,
+            fix_h_scroll: 0,
             apply_result: None,
             apply_error: None,
             export_input: "agentfit-report.md".to_string(),
@@ -383,6 +387,8 @@ impl App {
         let up = matches!(code, KeyCode::Up | KeyCode::Char('k'));
         let page_down = matches!(code, KeyCode::PageDown);
         let page_up = matches!(code, KeyCode::PageUp);
+        let left = matches!(code, KeyCode::Left | KeyCode::Char('h'));
+        let right = matches!(code, KeyCode::Right | KeyCode::Char('l'));
         let enter = matches!(code, KeyCode::Enter);
 
         match self.screen {
@@ -536,6 +542,7 @@ impl App {
                     Self::move_selection(&mut self.selected_fix, len, -1);
                 } else if enter && len > 0 {
                     self.fix_scroll = 0;
+                    self.fix_h_scroll = 0;
                     self.navigate(Screen::FixPreview);
                 }
                 Action::None
@@ -550,6 +557,10 @@ impl App {
                     Self::scroll(&mut self.fix_scroll, 12);
                 } else if page_up {
                     Self::scroll(&mut self.fix_scroll, -12);
+                } else if left {
+                    Self::scroll(&mut self.fix_h_scroll, -8);
+                } else if right {
+                    Self::scroll(&mut self.fix_h_scroll, 8);
                 } else if matches!(code, KeyCode::Char('a') | KeyCode::Char('A'))
                     && self.fix_plan.is_some()
                     && self.job == Job::Idle
@@ -585,7 +596,15 @@ impl App {
             }
 
             Screen::About => {
-                if enter {
+                if down {
+                    Self::scroll(&mut self.about_scroll, 1);
+                } else if up {
+                    Self::scroll(&mut self.about_scroll, -1);
+                } else if page_down {
+                    Self::scroll(&mut self.about_scroll, 10);
+                } else if page_up {
+                    Self::scroll(&mut self.about_scroll, -10);
+                } else if enter {
                     self.back();
                 }
                 Action::None

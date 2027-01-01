@@ -1,21 +1,21 @@
- AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
-
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-┌  Tool-call result · Esc back  ───────────────────────────────────────────────────────────────────────────────────────────────────┐
-│PASS — valid native tool call                                                                                                     │
-│Model: qwen2.5:3b-instruct · 1450 ms · done_reason: stop                                                                          │
-│native tool_calls: true (count 1) · name match: true · valid JSON args: true · required args: true                                │
+┌  Finding detail  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│compaction.keep.tokens is >= the configured context                                                                               │
 │                                                                                                                                  │
-│What this means                                                                                                                   │
-│The model produced the expected native tool call.                                                                                 │
+│What happened                                                                                                                     │
+│compaction.keep.tokens is 40000, but the reference limit.context is 32768. The retained tail alone would fill the window,         │
+│leaving no room for new turns or the compaction request itself.                                                                   │
 │                                                                                                                                  │
-│Scope: this is a direct Ollama /api/chat result only. It does NOT guarantee OpenCode end-to-end compatibility.                    │
+│Why it matters                                                                                                                    │
+│The retained tail alone can fill the window, leaving no room for new turns or the compaction request.                             │
 │                                                                                                                                  │
+│Recommended action                                                                                                                │
+│  1. Reduce compaction.keep.tokens well below 32768 (the OpenCode docs example uses 15000 tokens; scale the value to your         │
+│  context size).                                                                                                                  │
 │                                                                                                                                  │
-│                                                                                                                                  │
-│                                                                                                                                  │
-│                                                                                                                                  │
-│                                                                                                                                  │
+│Severity: HIGH · ID: COMPACTION_KEEP_TOO_LARGE                                                                                    │
 │                                                                                                                                  │
 │                                                                                                                                  │
 │                                                                                                                                  │
@@ -41,4 +41,4 @@
 │                                                                                                                                  │
 │                                                                                                                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- ↑↓ scroll   Esc back
+ ↑↓/PgUp/PgDn scroll   Esc back

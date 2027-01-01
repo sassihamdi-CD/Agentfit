@@ -1,10 +1,10 @@
- AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
-
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-┌  Diagnostic report · e export Markdown · Esc back  ──────────────────────────────────────────────────────────────────────────────┐
+┌  Diagnostic report  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │AGENTFIT DIAGNOSTIC REPORT                                                                                                        │
 │                                                                                                                                  │
-│AgentFit 0.2.0 · generated 2026-12-31T19:00:16Z · schema 1.0.0                                                                    │
+│AgentFit 0.2.1 · generated 2027-01-01T02:56:41Z · schema 1.0.0                                                                    │
 │                                                                                                                                  │
 │                                                                                                                                  │
 │Overall assessment                                                                                                                │
@@ -18,7 +18,7 @@
 │──────────────────                                                                                                                │
 │Operating system: linux 24.04 (x86_64)                                                                                            │
 │CPU cores: 12 logical / 6 physical                                                                                                │
-│Memory: 15.0 GiB total · 2.4 GiB available                                                                                        │
+│Memory: 15.0 GiB total · 1.6 GiB available                                                                                        │
 │                                                                                                                                  │
 │                                                                                                                                  │
 │AI environment                                                                                                                    │
@@ -33,12 +33,12 @@
 │────────────────────────────                                                                                                      │
 │qwen2.5:3b-instruct  (1.8 GiB, 3.1B Q4_K_M)                                                                                       │
 │Native context: 32768 · Modelfile num_ctx: not set · Capabilities: completion, tools                                              │
-│Running allocation: 4096 tokens [ollama_default_confirmed_by_ps] · increase assessment: heuristic: likely RAM headroom, not       │
-│guaranteed                                                                                                                        │
+│Running allocation: 8192 tokens [running_only] · increase assessment: uncertain (GPU/VRAM or missing evidence)                    │
 │qwen2.5-coder:7b-instruct  (4.4 GiB, 7.6B Q4_K_M)                                                                                 │
 │Native context: 32768 · Modelfile num_ctx: not set · Capabilities: completion, tools, insert                                      │
 │Running allocation: not loaded tokens [unknown] · increase assessment: uncertain (GPU/VRAM or missing evidence)                   │
 │nomic-embed-text:latest  (261.6 MiB, 137M F16)                                                                                    │
 │Native context: 2048 · Modelfile num_ctx: 8192 · Capabilities: embedding                                                          │
+│Running allocation: not loaded tokens [modelfile_num_ctx] · increase assessment: already at native window                         │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  ↑↓/PgUp/PgDn scroll   e export .md   Esc back

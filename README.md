@@ -100,42 +100,57 @@ Running `agentfit` with no subcommand on a real terminal launches the
 Ratatui interface — no commands to memorize:
 
 ```text
-AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR
-
-  > Run full diagnosis
-    Test model tool-calling
-    Inspect Ollama models and runtime
-    Inspect OpenCode configuration
-    Review diagnostic report
-    Review and apply recommended fixes
-    About AgentFit
-    Exit
+ A G E N T F I T                              ✓ LOCAL-ONLY   v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+┌ Menu ──────────────────────────────┐ ┌ Details ───────────────────────────┐
+│▸ Run full diagnosis                │ │ Understand your local AI setup.     │
+│  Test model tool-calling           │ │ Detect problems · verify tool       │
+│  Inspect Ollama models and runtime │ │ calling · fix configuration safely. │
+│  …                                 │ │ …                                   │
+└────────────────────────────────────┘ └─────────────────────────────────────┘
 ```
 
 - **↑/↓ or j/k** move, **Enter** selects, **Esc** goes back, **q** backs out /
-  quits, **Ctrl+C** always restores the terminal and exits.
+  quits, **Ctrl+C** always restores the terminal and exits. Selected rows use
+  a solid reversed bar, so the cursor is unmistakable on any color theme.
+- The header carries the spaced **AGENTFIT** wordmark, the product tagline and
+  a **local-only** privacy badge on every screen; the footer shows only the
+  shortcuts relevant to the current screen.
 - The diagnosis screen shows the nine real engine stages with a spinner and
   detail line (no fake percentages). Work runs on background worker threads,
   so keyboard input stays responsive.
-- The dashboard summarizes critical/high/warning/fixable counts; open a
-  finding for plain-English *what / why / next*.
+- The dashboard leads with a one-line overall verdict, the single top problem
+  and the next action, then critical/high/warning/fixable cards and a
+  navigable findings list. Each finding is ordered **title → what happened →
+  why it matters → recommended action**, with severity and diagnostic ID
+  shown as secondary metadata.
 - **Review report** is a scrollable, human-readable report (no raw JSON);
   press **e** to export a Markdown report to a path you confirm.
-- **Models** lists installed/running models with context facts; **Enter/t**
-  runs the native tool-call probe and explains each outcome (genuine native
-  call vs JSON-in-content vs decline / empty / truncated / malformed).
-- **Fixes** lists recommendations, previews the exact diff, then requires
+- **Models** is a master–detail inspector (name/size/native ctx/running ctx
+  plus a runtime detail pane); **Enter/t** runs the native tool-call probe
+  and explains every outcome — native success, call encoded in ordinary
+  content, decline, empty, truncation, malformed arguments, wrong name,
+  timeout, connection and HTTP/server errors — with the exact category and
+  safe error detail. Connectivity/server failures are labelled as
+  infrastructure issues, not model incompatibility.
+- **Fixes** lists recommendations with wrapped file paths, previews the exact
+  diff with **↑/↓ vertical and ←/→ horizontal scrolling**, then requires
   **y** confirmation before the existing backup → validate → rollback engine
   applies anything.
+- Long text and paths wrap; narrow terminals reflow to stacked layouts (the
+  menu keeps all eight items visible down to 42 columns). Transient messages
+  appear in a dedicated toast bar instead of overlaying lists.
 
 The UI is presentation/orchestration only — it calls the same
 `agentfit-core` functions as the CLI and contains no duplicate diagnostic
-logic. Screenshots of the seven main screens are in
-[`docs/screenshots/`](docs/screenshots/).
+logic. Thirteen deterministic screen captures (wide, narrow, success/failure
+and ASCII fallback) are in [`docs/screenshots/`](docs/screenshots/).
 
 **No-color / minimal terminals:** set `NO_COLOR` (or `AGENTFIT_NO_COLOR`) to
-remove color and `AGENTFIT_ASCII=1` for ASCII-only glyphs. The interface
-adapts to narrow widths and terminal resize.
+remove color and `AGENTFIT_ASCII=1` for ASCII-only glyphs. Primary text uses
+the terminal's default foreground and secondary text uses dim, so it stays
+readable on both dark and light backgrounds; the interface adapts to narrow
+widths and terminal resize.
 
 **Non-interactive safety:** if stdin or stdout is piped (CI, scripts), bare
 `agentfit` prints standard help and exits `0` instead of entering raw mode or

@@ -1,0 +1,44 @@
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌ Fix preview ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│INPUT_LIMIT_MISSING — /provider/ollama/models/demo-coder:7b-instruct/limit/input                                                  │
+│input: <unset> → 28672 (basis: derived from existing limits)                                                                      │
+│Note: Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a      │
+│separate input maximum.                                                                                                           │
+│File: /tmp/.tmpJkq2Tr/opencode.jsonc                                                                                              │
+│                                                                                                                                  │
+│Exact diff (all changes for this file apply together; ←/→ scroll):                                                                │
+│@@ -20,14 +20,16 @@                                                                                                               │
+│           "tools": true,                                                                                                         │
+│           "limit": {                                                                                                             │
+│             "context": 32768,                                                                                                    │
+│-            "output": 4096                                                                                                       │
+│+            "output": 4096,                                                                                                      │
+│+            "input": 28672                                                                                                       │
+│           }                                                                                                                      │
+│         },                                                                                                                       │
+│         "demo-small:latest": {                                                                                                   │
+│           "name": "Demo Small",                                                                                                  │
+│           "limit": {                                                                                                             │
+│-            "context": 16384,                                                                                                    │
+│-            "output": 2048                                                                                                       │
+│+            "context": 4096,                                                                                                     │
+│+            "output": 2048,                                                                                                      │
+│+            "input": 2048                                                                                                        │
+│           }                                                                                                                      │
+│         }                                                                                                                        │
+│       }                                                                                                                          │
+│                                                                                                                                  │
+│Press 'a' to review and apply all safe changes with an automatic timestamped backup.                                              │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ vertical   ←→/hl horizontal   a apply…   Esc back

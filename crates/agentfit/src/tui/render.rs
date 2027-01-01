@@ -4,6 +4,7 @@
 use ratatui::prelude::*;
 use ratatui::widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap};
 
+use agentfit_core::Severity;
 use agentfit_core::progress::Stage;
 
 use super::app::{App, MENU_ITEMS, Screen, StageStatus};
@@ -22,7 +23,15 @@ pub fn draw(f: &mut Frame, app: &App) {
     .split(area);
 
     render_header(f, chrome[0], app);
-    let content = chrome[1];
+
+    // Reserve a dedicated one-row toast bar so transient messages never
+    // overlap or garble list/report content.
+    let (content, toast_area) = if app.toast.is_some() {
+        let rows = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).split(chrome[1]);
+        (rows[0], Some(rows[1]))
+    } else {
+        (chrome[1], None)
+    };
 
     match app.screen {
         Screen::Menu => render_menu(f, content, app),
@@ -50,26 +59,30 @@ pub fn draw(f: &mut Frame, app: &App) {
     }
 
     render_footer(f, chrome[2], app);
-    render_toast(f, content, app);
+    if let Some(area) = toast_area {
+        render_toast_bar(f, area, app);
+    }
 }
 
-fn render_toast(f: &mut Frame, area: Rect, app: &App) {
+/// Dedicated full-width toast bar with a solid reversed style.
+fn render_toast_bar(f: &mut Frame, area: Rect, app: &App) {
     let Some(toast) = &app.toast else { return };
-    let width = (area.width.saturating_sub(4)).min(100);
-    let rect = Rect {
-        x: area.x + 1,
-        y: area.bottom().saturating_sub(2),
-        width,
-        height: 1,
-    };
-    let style = if toast.error {
-        app.theme.bold(app.theme.error)
+    let glyph = if toast.error {
+        app.theme.symbols.error
     } else {
-        app.theme.bold(app.theme.ok)
+        app.theme.symbols.ok
     };
-    let text = format!(" {} ", toast.message);
-    let text: String = text.chars().take(width as usize).collect();
-    f.render_widget(Paragraph::new(text).style(style), rect);
+    let width = area.width as usize;
+    let message = widgets::fit_line(
+        &format!(" {glyph} {} ", toast.message),
+        width.saturating_sub(1),
+    );
+    // Pad to the full row so the reversed highlight forms a continuous bar.
+    let mut text = message;
+    if text.chars().count() < width {
+        text.push_str(&" ".repeat(width - text.chars().count()));
+    }
+    f.render_widget(Paragraph::new(text).style(app.theme.selection()), area);
 }
 
 // ---------------------------------------------------------------------------
@@ -77,26 +90,60 @@ fn render_toast(f: &mut Frame, area: Rect, app: &App) {
 // ---------------------------------------------------------------------------
 
 fn render_menu(f: &mut Frame, area: Rect, app: &App) {
-    let cols = Layout::horizontal([Constraint::Min(26), Constraint::Min(24)]).split(area);
+    // On narrow terminals stack the menu above the details panel.
+    if area.width >= 84 {
+        let cols = Layout::horizontal([Constraint::Min(34), Constraint::Min(28)]).split(area);
+        render_menu_list(f, cols[0], app);
+        render_menu_details(f, cols[1], app);
+    } else {
+        // Compact (narrow) layout: keep all eight menu rows visible by giving
+        // the list its exact 8 items + 2 border rows, and use the remaining
+        // space for a short selected-item description strip.
+        let desc_h = area.height.saturating_sub(10).clamp(2, 8);
+        let rows = Layout::vertical([Constraint::Min(10), Constraint::Length(desc_h)]).split(area);
+        render_menu_list(f, rows[0], app);
+        render_menu_compact(f, rows[1], app);
+    }
+}
 
+/// One-to-few-line selected-item description for narrow/short terminals.
+fn render_menu_compact(f: &mut Frame, area: Rect, app: &App) {
+    let (title, description) = MENU_ITEMS[app.menu_index];
+    let width = area.width as usize;
+    let body_rows = area.height.saturating_sub(1) as usize;
+
+    let mut lines: Vec<Line> = vec![Line::from(Span::styled(
+        format!(" {title}"),
+        app.theme.bold(app.theme.accent),
+    ))];
+
+    let segments = widgets::wrap_words(description, width.saturating_sub(2));
+    let visible = segments.len().min(body_rows);
+    for seg in segments.iter().take(visible) {
+        lines.push(Line::from(Span::styled(
+            format!(" {seg}"),
+            app.theme.text_style(),
+        )));
+    }
+    if segments.len() > visible {
+        // Signal that more explanatory text exists after opening the item.
+        if let Some(last) = lines.last_mut() {
+            last.spans.push(Span::styled(" …", app.theme.muted_style()));
+        }
+    }
+    f.render_widget(Paragraph::new(lines), area);
+}
+
+fn render_menu_list(f: &mut Frame, area: Rect, app: &App) {
+    // Plain items: Ratatui paints the selected row with highlight_style,
+    // giving a full-width reversed bar unmistakable on any terminal theme.
     let items: Vec<ListItem> = MENU_ITEMS
         .iter()
-        .enumerate()
-        .map(|(i, (label, _))| {
-            let marker = if i == app.menu_index {
-                app.theme.symbols.selected
-            } else {
-                " "
-            };
-            let style = if i == app.menu_index {
-                app.theme.bold(app.theme.accent)
-            } else {
-                app.theme.styled(app.theme.text)
-            };
-            ListItem::new(Line::from(vec![
-                Span::styled(format!(" {marker} "), style),
-                Span::styled(*label, style),
-            ]))
+        .map(|(label, _)| {
+            ListItem::new(Line::from(Span::styled(
+                format!(" {label}"),
+                app.theme.text_style(),
+            )))
         })
         .collect();
 
@@ -105,22 +152,29 @@ fn render_menu(f: &mut Frame, area: Rect, app: &App) {
             Block::default()
                 .borders(Borders::ALL)
                 .border_style(app.theme.styled(app.theme.border))
-                .title(Span::styled(" AgentFit ", app.theme.title_style())),
+                .title(Span::styled(" Menu ", app.theme.title_style())),
         )
-        .highlight_style(app.theme.bold(app.theme.accent));
+        .highlight_style(app.theme.selection())
+        .highlight_symbol(app.theme.symbols.selected);
     let mut state = ListState::default();
     state.select(Some(app.menu_index));
-    f.render_stateful_widget(list, cols[0], &mut state);
+    f.render_stateful_widget(list, area, &mut state);
+}
 
-    // Right-hand detail / status panel.
-    let (_, description) = MENU_ITEMS[app.menu_index];
+fn render_menu_details(f: &mut Frame, area: Rect, app: &App) {
+    let (title, description) = MENU_ITEMS[app.menu_index];
     let mut lines = vec![
         Line::from(Span::styled(
-            MENU_ITEMS[app.menu_index].0,
+            "Understand your local AI setup.",
             app.theme.bold(app.theme.title),
         )),
+        Line::from(Span::styled(
+            "Detect problems · verify tool calling · fix configuration safely.",
+            app.theme.muted_style(),
+        )),
         Line::from(""),
-        Line::from(Span::styled(description, app.theme.styled(app.theme.text))),
+        Line::from(Span::styled(title, app.theme.bold(app.theme.accent))),
+        Line::from(Span::styled(description, app.theme.text_style())),
         Line::from(""),
     ];
 
@@ -130,41 +184,61 @@ fn render_menu(f: &mut Frame, area: Rect, app: &App) {
             "Last diagnosis",
             app.theme.bold(app.theme.accent),
         )));
-        lines.push(Line::from(format!(
-            "  {} findings · {} fixable",
-            s.critical + s.high + s.medium + s.low + s.info,
-            s.fixable_findings
+        lines.push(Line::from(Span::styled(
+            format!(
+                "  {} findings · {} safe fix(es)",
+                s.critical + s.high + s.medium + s.low + s.info,
+                s.fixable_findings
+            ),
+            app.theme.text_style(),
         )));
-        lines.push(Line::from(format!(
-            "  Ollama: {}",
+        lines.push(Line::from(Span::styled(
+            format!(
+                "  Ollama: {}",
+                if report.ollama.reachable {
+                    "reachable"
+                } else {
+                    "unreachable"
+                }
+            ),
             if report.ollama.reachable {
-                "reachable"
+                app.theme.bold(app.theme.ok)
             } else {
-                "unreachable"
-            }
+                app.theme.bold(app.theme.error)
+            },
         )));
-        lines.push(Line::from(format!(
-            "  OpenCode: {}",
+        lines.push(Line::from(Span::styled(
+            format!(
+                "  OpenCode: {}",
+                if report.opencode.installed {
+                    "installed"
+                } else {
+                    "not detected"
+                }
+            ),
             if report.opencode.installed {
-                "installed"
+                app.theme.bold(app.theme.ok)
             } else {
-                "not detected"
-            }
+                app.theme.bold(app.theme.warn)
+            },
         )));
     } else {
         lines.push(Line::from(Span::styled(
             "No diagnosis yet.",
-            app.theme.styled(app.theme.muted),
+            app.theme.text_style(),
         )));
         lines.push(Line::from(Span::styled(
             "Choose “Run full diagnosis” to begin.",
-            app.theme.styled(app.theme.muted),
+            app.theme.muted_style(),
         )));
     }
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
-        "Everything runs locally. No telemetry.",
-        app.theme.styled(app.theme.muted),
+        format!(
+            "{} Local-only · no telemetry · no uploads",
+            app.theme.symbols.ok
+        ),
+        app.theme.bold(app.theme.ok),
     )));
 
     let panel = Paragraph::new(lines).wrap(Wrap { trim: false }).block(
@@ -173,7 +247,7 @@ fn render_menu(f: &mut Frame, area: Rect, app: &App) {
             .border_style(app.theme.styled(app.theme.border))
             .title(Span::styled(" Details ", app.theme.title_style())),
     );
-    f.render_widget(panel, cols[1]);
+    f.render_widget(panel, area);
 }
 
 // ---------------------------------------------------------------------------
@@ -200,10 +274,10 @@ fn render_progress(f: &mut Frame, area: Rect, app: &App) {
         let (glyph, style) = match status {
             StageStatus::Done => (app.theme.symbols.ok, app.theme.bold(app.theme.ok)),
             StageStatus::Active => (app.spinner_frame(), app.theme.bold(app.theme.warn)),
-            StageStatus::Pending => (" ", app.theme.styled(app.theme.muted)),
+            StageStatus::Pending => (" ", app.theme.muted_style()),
         };
         let label_style = if status == StageStatus::Pending {
-            app.theme.styled(app.theme.muted)
+            app.theme.muted_style()
         } else {
             app.theme.styled(app.theme.text)
         };
@@ -226,12 +300,12 @@ fn render_progress(f: &mut Frame, area: Rect, app: &App) {
         )));
         detail.push(Line::from(Span::styled(
             "Press Esc to return; the engine error is also available via `agentfit doctor`.",
-            app.theme.styled(app.theme.muted),
+            app.theme.muted_style(),
         )));
     } else if app.job == super::app::Job::Diagnosis {
         detail.push(Line::from(Span::styled(
             "Contacting local services with bounded timeouts…",
-            app.theme.styled(app.theme.muted),
+            app.theme.muted_style(),
         )));
     }
     f.render_widget(Paragraph::new(detail).wrap(Wrap { trim: false }), rows[1]);
@@ -253,17 +327,26 @@ fn render_dashboard(f: &mut Frame, area: Rect, app: &App) {
         return;
     };
 
-    let layout = Layout::vertical([Constraint::Length(5), Constraint::Min(0)]).split(area);
+    let layout = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Length(5),
+        Constraint::Min(0),
+    ])
+    .split(area);
+
+    let s = &report.summary;
+
+    // Concise overall assessment + the single most important next action.
+    render_assessment_banner(f, layout[0], app, report);
 
     // Summary cards.
-    let s = &report.summary;
     let cards = Layout::horizontal([
         Constraint::Ratio(1, 4),
         Constraint::Ratio(1, 4),
         Constraint::Ratio(1, 4),
         Constraint::Ratio(1, 4),
     ])
-    .split(layout[0]);
+    .split(layout[1]);
 
     f.render_widget(
         summary_card(&app.theme, "CRITICAL", s.critical.to_string(), Tone::Bad),
@@ -292,19 +375,21 @@ fn render_dashboard(f: &mut Frame, area: Rect, app: &App) {
         cards[3],
     );
 
-    // Findings list.
+    // Findings list. Title carries the count; shortcuts live in the footer.
+    let findings_title = if area.width >= 96 {
+        format!(
+            " Findings ({}) — Enter details · r report · f fixes ",
+            report.findings.len()
+        )
+    } else {
+        format!(" Findings ({}) · Enter ", report.findings.len())
+    };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(app.theme.styled(app.theme.border))
-        .title(Span::styled(
-            format!(
-                " Findings ({}) — Enter details · r report · f fixes ",
-                report.findings.len()
-            ),
-            app.theme.title_style(),
-        ));
-    let inner = block.inner(layout[1]);
-    f.render_widget(block, layout[1]);
+        .title(Span::styled(findings_title, app.theme.title_style()));
+    let inner = block.inner(layout[2]);
+    f.render_widget(block, layout[2]);
 
     if report.findings.is_empty() {
         f.render_widget(
@@ -317,6 +402,7 @@ fn render_dashboard(f: &mut Frame, area: Rect, app: &App) {
         return;
     }
 
+    let title_width = inner.width.saturating_sub(16) as usize;
     let items: Vec<ListItem> = report
         .findings
         .iter()
@@ -329,27 +415,135 @@ fn render_dashboard(f: &mut Frame, area: Rect, app: &App) {
                 Tone::Info => (app.theme.symbols.info, app.theme.info),
                 _ => (app.theme.symbols.bullet, app.theme.muted),
             };
-            ListItem::new(Line::from(vec![
-                Span::styled(format!(" {glyph} "), app.theme.bold(color)),
-                Span::styled(
-                    format!("[{}] ", finding.severity.label()),
-                    app.theme.bold(color),
-                ),
-                Span::styled(finding.title.clone(), app.theme.styled(app.theme.text)),
-                Span::styled(
-                    format!("  {}", finding.id),
-                    app.theme.styled(app.theme.muted),
-                ),
-            ]))
+            let title_segments = widgets::wrap_words(&finding.title, title_width.max(12));
+            let mut rows: Vec<Line> = Vec::new();
+            for (i, segment) in title_segments.iter().enumerate() {
+                if i == 0 {
+                    rows.push(Line::from(vec![
+                        Span::styled(format!(" {glyph} "), app.theme.bold(color)),
+                        Span::styled(
+                            format!("[{}] ", finding.severity.label()),
+                            app.theme.bold(color),
+                        ),
+                        Span::styled(segment.clone(), app.theme.text_style()),
+                    ]));
+                } else {
+                    rows.push(Line::from(Span::styled(
+                        format!("      {segment}"),
+                        app.theme.text_style(),
+                    )));
+                }
+            }
+            rows.push(Line::from(Span::styled(
+                format!("        {}", finding.id),
+                app.theme.muted_style(),
+            )));
+            ListItem::new(rows)
         })
         .collect();
 
     let list = List::new(items)
-        .highlight_style(app.theme.bold(app.theme.accent))
+        .highlight_style(app.theme.selection())
         .highlight_symbol(app.theme.symbols.selected);
     let mut state = ListState::default();
     state.select(Some(app.selected_finding.min(report.findings.len() - 1)));
     f.render_stateful_widget(list, inner, &mut state);
+}
+
+/// Top-of-dashboard plain-language verdict, top issue and next action.
+fn render_assessment_banner(
+    f: &mut Frame,
+    area: Rect,
+    app: &App,
+    report: &agentfit_core::DoctorReport,
+) {
+    let theme = &app.theme;
+    let s = &report.summary;
+
+    // Highest-priority finding, independent of list ordering.
+    let top = report
+        .findings
+        .iter()
+        .find(|x| matches!(x.severity, Severity::Critical))
+        .or_else(|| {
+            report
+                .findings
+                .iter()
+                .find(|x| matches!(x.severity, Severity::High))
+        })
+        .or_else(|| {
+            report
+                .findings
+                .iter()
+                .find(|x| matches!(x.severity, Severity::Medium | Severity::Low))
+        });
+
+    let (glyph, color, verdict) = if s.critical > 0 {
+        (
+            theme.symbols.error,
+            theme.error,
+            format!(
+                "{} critical · {} high — fix the top item first.",
+                s.critical, s.high
+            ),
+        )
+    } else if s.high > 0 {
+        (
+            theme.symbols.warn,
+            theme.warn,
+            format!("{} high-priority issue(s) need attention.", s.high),
+        )
+    } else if s.medium + s.low > 0 {
+        (
+            theme.symbols.warn,
+            theme.warn,
+            format!(
+                "Setup is usable; {} warning(s), {} suggestion(s).",
+                s.medium, s.low
+            ),
+        )
+    } else {
+        (
+            theme.symbols.ok,
+            theme.ok,
+            "All available checks passed — no action required.".to_string(),
+        )
+    };
+
+    let width = area.width as usize;
+    let mut lines: Vec<Line> = Vec::new();
+
+    // 1. Concise overall verdict with consistent semantic color.
+    lines.push(Line::from(Span::styled(
+        widgets::fit_line(&format!(" {glyph} {verdict}"), width.saturating_sub(1)),
+        theme.bold(color),
+    )));
+
+    // 2. The single most important problem (full list is right below).
+    if let Some(t) = top {
+        lines.push(Line::from(vec![
+            Span::styled("  Top: ", theme.bold(theme.accent)),
+            Span::styled(
+                widgets::fit_line(&t.title, width.saturating_sub(8)),
+                theme.text_style(),
+            ),
+        ]));
+    }
+
+    // 3. One clear next action.
+    let next = if report.findings.is_empty() {
+        "Next: open Models to verify tool calling, or Review report.".to_string()
+    } else if top.map(|t| !t.fixes.is_empty()).unwrap_or(false) {
+        "Next: Enter what/why/fix · f preview safe repair · r report.".to_string()
+    } else {
+        "Next: Enter for what happened, why it matters and the steps.".to_string()
+    };
+    lines.push(Line::from(Span::styled(
+        widgets::fit_line(&next, width.saturating_sub(1)),
+        theme.muted_style(),
+    )));
+
+    f.render_widget(Paragraph::new(lines), area);
 }
 
 fn summary_card<'a>(
@@ -365,7 +559,7 @@ fn summary_card<'a>(
         _ => theme.bold(theme.title),
     };
     Paragraph::new(vec![
-        Line::from(Span::styled(title, theme.styled(theme.muted))),
+        Line::from(Span::styled(title, theme.muted_style())),
         Line::from(Span::styled(value, value_style)),
     ])
     .block(
@@ -396,67 +590,76 @@ fn render_finding_detail(f: &mut Frame, area: Rect, app: &App) {
     };
 
     let tone = severity_tone(finding.severity);
-    let mut lines: Vec<Line> = Vec::new();
+    let severity_color = match tone {
+        Tone::Bad => app.theme.error,
+        Tone::Warn => app.theme.warn,
+        Tone::Good => app.theme.ok,
+        _ => app.theme.info,
+    };
+    // 1. Human-readable title first.
+    let mut lines: Vec<Line> = vec![
+        Line::from(Span::styled(
+            finding.title.clone(),
+            app.theme.bold(severity_color),
+        )),
+        Line::from(""),
+    ];
+
+    // 2. What happened.
     lines.push(Line::from(Span::styled(
-        format!("[{}] {}", finding.severity.label(), finding.title),
-        app.theme.bold(match tone {
-            Tone::Bad => app.theme.error,
-            Tone::Warn => app.theme.warn,
-            Tone::Good => app.theme.ok,
-            _ => app.theme.info,
-        }),
-    )));
-    lines.push(Line::from(Span::styled(
-        finding.id.clone(),
-        app.theme.styled(app.theme.muted),
-    )));
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        "What was detected",
+        "What happened",
         app.theme.bold(app.theme.accent),
     )));
     lines.push(Line::from(finding.message.clone()));
     lines.push(Line::from(""));
+
+    // 3. Why it matters.
     lines.push(Line::from(Span::styled(
         "Why it matters",
         app.theme.bold(app.theme.accent),
     )));
     lines.push(Line::from(why_matters(&finding.id)));
     lines.push(Line::from(""));
+
+    // 4. Recommended action.
     lines.push(Line::from(Span::styled(
-        "What you can do next",
+        "Recommended action",
         app.theme.bold(app.theme.accent),
     )));
+    if finding.remediation.is_empty() {
+        lines.push(Line::from(
+            "Review the details above and re-run the diagnosis after making changes.",
+        ));
+    }
     for (i, step) in finding.remediation.iter().enumerate() {
         lines.push(Line::from(format!("  {}. {step}", i + 1)));
     }
-    if let Some(target) = &finding.target {
-        lines.push(Line::from(""));
-        lines.push(Line::from(Span::styled(
-            "Technical location",
-            app.theme.bold(app.theme.accent),
-        )));
-        lines.push(Line::from(Span::styled(
-            format!("{}  {}", target.file.display(), target.pointer),
-            app.theme.styled(app.theme.muted),
-        )));
-    }
     if !finding.fixes.is_empty() {
-        lines.push(Line::from(""));
         lines.push(Line::from(Span::styled(
-            "Safe automatic fix available — open Fixes (f) to preview.",
+            "  A safe automatic fix is available — open Fixes (f) to preview the diff.",
             app.theme.bold(app.theme.ok),
         )));
     }
 
-    let width = area.width.saturating_sub(4);
-    let mut wrapped_lines: Vec<Line> = Vec::new();
-    for line in lines {
-        let text = line.to_string();
-        for segment in widgets::wrap_words(&text, width as usize) {
-            wrapped_lines.push(Line::from(segment));
-        }
+    // 5. Severity + diagnostic id + location as secondary metadata.
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        format!(
+            "Severity: {}   ·   ID: {}",
+            finding.severity.label(),
+            finding.id
+        ),
+        app.theme.muted_style(),
+    )));
+    if let Some(target) = &finding.target {
+        lines.push(Line::from(Span::styled(
+            format!("Location: {}  {}", target.file.display(), target.pointer),
+            app.theme.muted_style(),
+        )));
     }
+
+    let width = area.width.saturating_sub(4);
+    let wrapped_lines = widgets::wrap_lines(lines, width as usize);
     scroll_view(
         f,
         area,
@@ -487,7 +690,7 @@ fn render_report(f: &mut Frame, area: Rect, app: &App) {
     scroll_view(
         f,
         area,
-        " Diagnostic report · e export Markdown · Esc back ",
+        " Diagnostic report ",
         lines,
         app.report_scroll,
         &app.theme,
@@ -522,13 +725,9 @@ fn render_about(f: &mut Frame, area: Rect, app: &App) {
             "agentfit doctor [--json] · agentfit test MODEL · agentfit fix --dry-run|--apply",
         ),
     ];
-    let paragraph = Paragraph::new(text).wrap(Wrap { trim: false }).block(
-        Block::default()
-            .borders(Borders::ALL)
-            .border_style(app.theme.styled(app.theme.border))
-            .title(Span::styled(" About ", app.theme.title_style())),
-    );
-    f.render_widget(paragraph, area);
+    let width = area.width.saturating_sub(4) as usize;
+    let wrapped = widgets::wrap_lines(text, width);
+    scroll_view(f, area, " About ", wrapped, app.about_scroll, &app.theme);
 }
 
 // ---------------------------------------------------------------------------
@@ -548,14 +747,38 @@ fn render_export_modal(f: &mut Frame, area: Rect, app: &App) {
     let inner = block.inner(rect);
     f.render_widget(block, rect);
 
-    let rows = Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).split(inner);
+    let rows = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Length(2),
+        Constraint::Min(0),
+    ])
+    .split(inner);
+    // Keep the tail (where typing happens) visible for long paths.
+    let input_width = rows[0].width.saturating_sub(2) as usize;
+    let h_scroll = app.export_input.chars().count().saturating_sub(input_width);
     let input = Paragraph::new(app.export_input.as_str())
-        .style(app.theme.styled(app.theme.text))
+        .style(app.theme.text_style())
+        .scroll((0, h_scroll as u16))
         .block(Block::default().borders(Borders::ALL).title(" File path "));
     f.render_widget(input, rows[0]);
+
+    let destination = if app.export_input.trim().is_empty() {
+        "Destination: (enter a file name or absolute path)".to_string()
+    } else {
+        format!("Destination: {}", app.export_input.trim())
+    };
+    let dest_lines = widgets::wrap_lines(
+        vec![Line::from(Span::styled(
+            destination,
+            app.theme.muted_style(),
+        ))],
+        rows[1].width as usize,
+    );
+    f.render_widget(Paragraph::new(dest_lines), rows[1]);
+
     f.render_widget(
         Paragraph::new("Enter saves a readable .md report. Esc cancels.")
-            .style(app.theme.styled(app.theme.muted)),
-        rows[1],
+            .style(app.theme.muted_style()),
+        rows[2],
     );
 }

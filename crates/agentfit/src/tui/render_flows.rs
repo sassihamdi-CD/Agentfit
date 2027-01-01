@@ -24,20 +24,77 @@ pub fn render_models(f: &mut Frame, area: Rect, app: &App) {
     };
     let models = &report.ollama.models;
 
-    let layout = Layout::vertical([Constraint::Min(6), Constraint::Length(9)]).split(area);
+    // Build the selected model's detail lines (wrapped after layout, since the
+    // detail pane width depends on the chosen responsive arrangement).
+    let mut detail_lines: Vec<Line> = Vec::new();
+    if let Some(m) = models.get(app.model_index) {
+        let running = report.ollama.running.iter().find(|r| r.name == m.name);
+        detail_lines.push(Line::from(format!(
+            "Size: {} · Quant: {} · Family: {}",
+            m.size_bytes
+                .map(agentfit_core::env_detect::format_bytes)
+                .unwrap_or_else(|| "?".into()),
+            m.quantization.as_deref().unwrap_or("?"),
+            m.family.as_deref().unwrap_or("?")
+        )));
+        detail_lines.push(Line::from(format!(
+            "Native context: {} · Modelfile num_ctx: {}",
+            m.native_context
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| "unknown".into()),
+            m.modelfile_num_ctx
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| "not set".into())
+        )));
+        if let Some(r) = running {
+            detail_lines.push(Line::from(format!(
+                "Loaded: context {} · VRAM {} · expires {}",
+                r.allocated_context
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "unknown".into()),
+                r.size_vram_bytes
+                    .map(agentfit_core::env_detect::format_bytes)
+                    .unwrap_or_else(|| "unknown".into()),
+                r.expires_at.as_deref().unwrap_or("?")
+            )));
+        }
+        if let Some(ctx) = &m.context {
+            detail_lines.push(Line::from(""));
+            detail_lines.push(Line::from(Span::styled(
+                "Context advice",
+                app.theme.bold(app.theme.accent),
+            )));
+            detail_lines.push(Line::from(Span::styled(
+                ctx.increase_reasons.join(" "),
+                app.theme.text_style(),
+            )));
+        }
+    }
 
-    let block = Block::default()
+    // Wide terminals: master list (left) + runtime detail (right).
+    // Narrow terminals: list on top, compact detail strip below.
+    let wide = area.width >= 92;
+    let (list_area, detail_area): (Rect, Rect) = if wide {
+        let cols = Layout::horizontal([Constraint::Length(48), Constraint::Min(24)]).split(area);
+        (cols[0], cols[1])
+    } else {
+        let wrap_width = area.width.saturating_sub(4) as usize;
+        let wrapped = super::widgets::wrap_lines(detail_lines.clone(), wrap_width);
+        let detail_height = (wrapped.len() as u16 + 2).clamp(5, 12);
+        let rows =
+            Layout::vertical([Constraint::Min(6), Constraint::Length(detail_height)]).split(area);
+        (rows[0], rows[1])
+    };
+
+    let list_block = Block::default()
         .borders(Borders::ALL)
         .border_style(app.theme.styled(app.theme.border))
         .title(Span::styled(
-            format!(
-                " Ollama models & runtime ({}) · Enter/t test ",
-                models.len()
-            ),
+            format!(" Ollama models ({}) ", models.len()),
             app.theme.title_style(),
         ));
-    let inner = block.inner(layout[0]);
-    f.render_widget(block, layout[0]);
+    let list_inner = list_block.inner(list_area);
+    f.render_widget(list_block, list_area);
 
     if models.is_empty() {
         f.render_widget(
@@ -48,9 +105,10 @@ pub fn render_models(f: &mut Frame, area: Rect, app: &App) {
             })
             .wrap(Wrap { trim: false })
             .style(app.theme.styled(app.theme.warn)),
-            inner,
+            list_inner,
         );
     } else {
+        let row_width = list_inner.width.saturating_sub(2) as usize;
         let items: Vec<ListItem> = models
             .iter()
             .map(|m| {
@@ -63,78 +121,53 @@ pub fn render_models(f: &mut Frame, area: Rect, app: &App) {
                     .native_context
                     .map(|n| n.to_string())
                     .unwrap_or_else(|| "?".into());
-                ListItem::new(vec![
-                    Line::from(Span::styled(m.name.clone(), app.theme.bold(app.theme.text))),
-                    Line::from(Span::styled(
-                        format!(
-                            "   {} · native {} · running {} · {}",
-                            m.parameter_size.as_deref().unwrap_or("?"),
-                            native,
-                            run_ctx,
-                            m.capabilities.join(", ")
-                        ),
-                        app.theme.styled(app.theme.muted),
-                    )),
-                ])
+                let meta = format!(
+                    "{} · native {} · running {} · {}",
+                    m.parameter_size.as_deref().unwrap_or("?"),
+                    native,
+                    run_ctx,
+                    m.capabilities.join(", ")
+                );
+                let mut rows: Vec<Line> = super::widgets::wrap_words(&m.name, row_width)
+                    .into_iter()
+                    .map(|s| {
+                        Line::from(Span::styled(
+                            format!(" {s}"),
+                            app.theme.bold(app.theme.text),
+                        ))
+                    })
+                    .collect();
+                for seg in super::widgets::wrap_words(&meta, row_width.saturating_sub(2)) {
+                    rows.push(Line::from(Span::styled(
+                        format!("   {seg}"),
+                        app.theme.muted_style(),
+                    )));
+                }
+                rows.push(Line::from(""));
+                ListItem::new(rows)
             })
             .collect();
-        let list = List::new(items).highlight_style(app.theme.bold(app.theme.accent));
+        let list = List::new(items)
+            .highlight_style(app.theme.selection())
+            .highlight_symbol(app.theme.symbols.selected);
         let mut state = ListState::default();
         state.select(Some(app.model_index.min(models.len() - 1)));
-        f.render_stateful_widget(list, inner, &mut state);
+        f.render_stateful_widget(list, list_inner, &mut state);
     }
 
-    // Detail panel for the selected model.
+    // Runtime detail pane.
     let detail_block = Block::default()
         .borders(Borders::ALL)
         .border_style(app.theme.styled(app.theme.border))
         .title(Span::styled(" Runtime detail ", app.theme.title_style()));
-    let detail_inner = detail_block.inner(layout[1]);
-    f.render_widget(detail_block, layout[1]);
-    if let Some(m) = models.get(app.model_index) {
-        let running = report.ollama.running.iter().find(|r| r.name == m.name);
-        let mut lines = vec![
-            Line::from(format!(
-                "Size: {} · Quant: {} · Family: {}",
-                m.size_bytes
-                    .map(agentfit_core::env_detect::format_bytes)
-                    .unwrap_or_else(|| "?".into()),
-                m.quantization.as_deref().unwrap_or("?"),
-                m.family.as_deref().unwrap_or("?")
-            )),
-            Line::from(format!(
-                "Native context: {} · Modelfile num_ctx: {}",
-                m.native_context
-                    .map(|n| n.to_string())
-                    .unwrap_or_else(|| "unknown".into()),
-                m.modelfile_num_ctx
-                    .map(|n| n.to_string())
-                    .unwrap_or_else(|| "not set".into())
-            )),
-        ];
-        if let Some(r) = running {
-            lines.push(Line::from(format!(
-                "Loaded: context {} · VRAM {} · expires {}",
-                r.allocated_context
-                    .map(|n| n.to_string())
-                    .unwrap_or_else(|| "unknown".into()),
-                r.size_vram_bytes
-                    .map(agentfit_core::env_detect::format_bytes)
-                    .unwrap_or_else(|| "unknown".into()),
-                r.expires_at.as_deref().unwrap_or("?")
-            )));
-        }
-        if let Some(ctx) = &m.context {
-            lines.push(Line::from(Span::styled(
-                format!("Context advice: {}", ctx.increase_reasons.join(" ")),
-                app.theme.styled(app.theme.muted),
-            )));
-        }
-        f.render_widget(
-            Paragraph::new(lines).wrap(Wrap { trim: false }),
-            detail_inner,
-        );
-    }
+    let detail_inner = detail_block.inner(detail_area);
+    f.render_widget(detail_block, detail_area);
+    let detail_wrap_width = detail_inner.width.saturating_sub(1) as usize;
+    let detail_wrapped = super::widgets::wrap_lines(detail_lines, detail_wrap_width);
+    f.render_widget(
+        Paragraph::new(detail_wrapped).wrap(Wrap { trim: false }),
+        detail_inner,
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -165,25 +198,35 @@ pub fn render_test_picker(f: &mut Frame, area: Rect, app: &App) {
         );
         return;
     }
+    let row_width = inner.width.saturating_sub(4) as usize;
     let items: Vec<ListItem> = models
         .iter()
         .map(|m| {
-            ListItem::new(Line::from(vec![
-                Span::styled("  ", Style::default()),
-                Span::styled(m.name.clone(), app.theme.bold(app.theme.text)),
-                Span::styled(
-                    format!(
-                        "   native ctx {}",
-                        m.native_context
-                            .map(|n| n.to_string())
-                            .unwrap_or_else(|| "?".into())
-                    ),
-                    app.theme.styled(app.theme.muted),
-                ),
-            ]))
+            let ctx = format!(
+                "native ctx {}",
+                m.native_context
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "?".into())
+            );
+            let mut rows: Vec<Line> = super::widgets::wrap_words(&m.name, row_width)
+                .into_iter()
+                .map(|s| {
+                    Line::from(Span::styled(
+                        format!(" {s}"),
+                        app.theme.bold(app.theme.text),
+                    ))
+                })
+                .collect();
+            rows.push(Line::from(Span::styled(
+                format!("   {ctx}"),
+                app.theme.muted_style(),
+            )));
+            ListItem::new(rows)
         })
         .collect();
-    let list = List::new(items).highlight_style(app.theme.bold(app.theme.accent));
+    let list = List::new(items)
+        .highlight_style(app.theme.selection())
+        .highlight_symbol(app.theme.symbols.selected);
     let mut state = ListState::default();
     state.select(Some(app.model_index.min(models.len() - 1)));
     f.render_stateful_widget(list, inner, &mut state);
@@ -208,11 +251,11 @@ pub fn render_test_running(f: &mut Frame, area: Rect, app: &App) {
         )),
         Line::from(Span::styled(
             "Sending a harmless synthetic function to Ollama /api/chat.",
-            app.theme.styled(app.theme.muted),
+            app.theme.muted_style(),
         )),
         Line::from(Span::styled(
             "The model may need to load; this can take a while on CPU.",
-            app.theme.styled(app.theme.muted),
+            app.theme.muted_style(),
         )),
     ];
     let paragraph = Paragraph::new(text).wrap(Wrap { trim: false }).block(
@@ -240,7 +283,7 @@ pub fn render_test_result(f: &mut Frame, area: Rect, app: &App) {
         lines.push(Line::from(""));
         lines.push(Line::from(Span::styled(
             "Check that Ollama is reachable and the model exists, then retry.",
-            app.theme.styled(app.theme.muted),
+            app.theme.muted_style(),
         )));
     } else if let Some(t) = &app.test {
         let (headline, color) = if t.ok {
@@ -280,24 +323,39 @@ pub fn render_test_result(f: &mut Frame, area: Rect, app: &App) {
             lines.push(Line::from(""));
         }
 
-        let classification = match t.error_kind.as_deref() {
-            Some("tool_call_in_content") => {
-                "The model understood the tool but serialized the call as text instead of the native channel."
+        let kind =
+            t.error_kind
+                .as_deref()
+                .unwrap_or(if t.ok { "native_success" } else { "unknown" });
+        // Infrastructure failures must not be labelled as model incompatibility.
+        let infrastructure = matches!(
+            kind,
+            "connect" | "timeout" | "http_status" | "api_error" | "decode"
+        );
+        let classification = match kind {
+            "tool_call_in_content" => {
+                "The model understood the tool but serialized the call as ordinary content instead of the native tool_calls channel."
             }
-            Some("model_declined") => "The model declined and answered with prose.",
-            Some("empty_response") => "The model returned an empty response.",
-            Some("truncated") => "Generation was truncated before the call was emitted.",
-            Some("multiple_tool_calls") => {
-                "The model returned multiple calls; the probe expects exactly one."
+            "model_declined" => "The model declined the tool and answered with prose.",
+            "empty_response" => "The model returned an empty message with no tool call.",
+            "truncated" => "Generation stopped at the token limit before the call was emitted.",
+            "multiple_tool_calls" => {
+                "The model returned multiple native calls; the probe requires exactly one."
             }
-            Some("bad_arguments") => {
-                "The call arguments were not valid JSON or missed required fields."
+            "bad_arguments" => {
+                "The call was present but its arguments were malformed JSON or missed required fields."
             }
-            Some("wrong_function_name") => "The model called a different function name.",
-            Some("timeout") => "The request timed out (model may still be loading).",
-            Some("connect") => "Could not connect to Ollama.",
-            Some("http_status") | Some("api_error") => "Ollama returned an error for the request.",
-            _ if t.ok => "The model produced the expected native tool call.",
+            "missing_required_arguments" => {
+                "The native call used the right function but omitted one or more required arguments."
+            }
+            "wrong_function_name" => {
+                "The model called a different function than the probe requested."
+            }
+            "timeout" => "The request timed out; the model may still be loading on CPU.",
+            "connect" => "Could not connect to Ollama at the configured address.",
+            "http_status" | "api_error" => "The Ollama server returned an error response.",
+            "decode" => "The Ollama response could not be decoded.",
+            "native_success" => "The model produced the expected native tool call.",
             _ => "No valid native tool call was produced.",
         };
         lines.push(Line::from(Span::styled(
@@ -306,26 +364,41 @@ pub fn render_test_result(f: &mut Frame, area: Rect, app: &App) {
         )));
         lines.push(Line::from(classification));
         lines.push(Line::from(""));
+
+        // Exact category + safe server/transport detail as secondary metadata.
         lines.push(Line::from(Span::styled(
-            "Scope: this is a direct Ollama /api/chat result only. It does NOT guarantee OpenCode end-to-end compatibility.",
-            app.theme.styled(app.theme.muted),
+            format!("Category: {kind}"),
+            app.theme.muted_style(),
+        )));
+        if infrastructure {
+            lines.push(Line::from(Span::styled(
+                "This is a connectivity/server issue, not evidence of model incompatibility.",
+                app.theme.bold(app.theme.warn),
+            )));
+        }
+        if let Some(message) = &t.error_message {
+            if !message.is_empty() {
+                lines.push(Line::from(Span::styled(
+                    format!("Detail: {message}"),
+                    app.theme.muted_style(),
+                )));
+            }
+        }
+        lines.push(Line::from(""));
+        lines.push(Line::from(Span::styled(
+            "Scope: direct Ollama /api/chat only. A pass does NOT guarantee OpenCode end-to-end compatibility.",
+            app.theme.muted_style(),
         )));
     } else {
         lines.push(Line::from("No test result yet."));
     }
 
     let width = area.width.saturating_sub(4) as usize;
-    let mut wrapped: Vec<Line> = Vec::new();
-    for line in lines {
-        let text = line.to_string();
-        for segment in super::widgets::wrap_words(&text, width) {
-            wrapped.push(Line::from(segment));
-        }
-    }
+    let wrapped = super::widgets::wrap_lines(lines, width);
     scroll_view(
         f,
         area,
-        " Tool-call result · Esc back ",
+        " Tool-call result ",
         wrapped,
         app.test_scroll,
         &app.theme,
@@ -446,17 +519,11 @@ pub fn render_opencode(f: &mut Frame, area: Rect, app: &App) {
     }
 
     let width = area.width.saturating_sub(4) as usize;
-    let mut wrapped: Vec<Line> = Vec::new();
-    for line in lines {
-        let text = line.to_string();
-        for segment in super::widgets::wrap_words(&text, width) {
-            wrapped.push(Line::from(segment));
-        }
-    }
+    let wrapped = super::widgets::wrap_lines(lines, width);
     scroll_view(
         f,
         area,
-        " OpenCode configuration · Esc back ",
+        " OpenCode configuration ",
         wrapped,
         app.opencode_scroll,
         &app.theme,
@@ -491,6 +558,7 @@ pub fn render_fixes(f: &mut Frame, area: Rect, app: &App) {
     let inner = block.inner(area);
     f.render_widget(block, area);
 
+    let wrap_width = inner.width.saturating_sub(2) as usize;
     let items: Vec<ListItem> = app
         .fix_items
         .iter()
@@ -500,31 +568,32 @@ pub fn render_fixes(f: &mut Frame, area: Rect, app: &App) {
                 .old_value
                 .map(|n| n.to_string())
                 .unwrap_or_else(|| "<unset>".into());
-            ListItem::new(vec![
-                Line::from(vec![
-                    Span::styled(
-                        format!(" {} ", item.change.rule_id),
-                        app.theme.bold(app.theme.ok),
-                    ),
-                    Span::styled(
-                        item.change.pointer.clone(),
-                        app.theme.styled(app.theme.text),
-                    ),
-                ]),
-                Line::from(Span::styled(
-                    format!(
-                        "   {} → {}  ({})  in {}",
-                        old,
-                        item.change.new_value,
-                        item.change.basis,
-                        item.file.display()
-                    ),
-                    app.theme.styled(app.theme.muted),
-                )),
-            ])
+            // Header: rule id + JSON pointer (short identifiers).
+            let mut rows: Vec<Line> = vec![Line::from(vec![
+                Span::styled(
+                    format!(" {} ", item.change.rule_id),
+                    app.theme.bold(app.theme.ok),
+                ),
+                Span::styled(item.change.pointer.clone(), app.theme.text_style()),
+            ])];
+            // Detail line carries the full file path; wrap so it never hides.
+            let detail = format!(
+                "   {} → {}  ({})  in {}",
+                old,
+                item.change.new_value,
+                item.change.basis,
+                item.file.display()
+            );
+            for seg in super::widgets::wrap_words(&detail, wrap_width) {
+                rows.push(Line::from(Span::styled(seg, app.theme.muted_style())));
+            }
+            rows.push(Line::from(""));
+            ListItem::new(rows)
         })
         .collect();
-    let list = List::new(items).highlight_style(app.theme.bold(app.theme.accent));
+    let list = List::new(items)
+        .highlight_style(app.theme.selection())
+        .highlight_symbol(app.theme.symbols.selected);
     let mut state = ListState::default();
     state.select(Some(app.selected_fix.min(app.fix_items.len() - 1)));
     f.render_stateful_widget(list, inner, &mut state);
@@ -554,12 +623,15 @@ pub fn render_fix_preview(f: &mut Frame, area: Rect, app: &App) {
         return;
     };
 
-    let mut lines: Vec<Line> = Vec::new();
-    lines.push(Line::from(Span::styled(
+    // Metadata is wrapped to the panel width; diff lines stay unwrapped so
+    // horizontal scrolling preserves exact alignment.
+    let width = area.width.saturating_sub(2) as usize;
+    let mut meta: Vec<Line> = Vec::new();
+    meta.push(Line::from(Span::styled(
         format!("{} — {}", item.change.rule_id, item.change.pointer),
         app.theme.bold(app.theme.title),
     )));
-    lines.push(Line::from(format!(
+    meta.push(Line::from(format!(
         "{}: {} → {} (basis: {})",
         item.change.field,
         item.change
@@ -570,17 +642,25 @@ pub fn render_fix_preview(f: &mut Frame, area: Rect, app: &App) {
         item.change.basis
     )));
     if let Some(caveat) = &item.change.caveat {
-        lines.push(Line::from(Span::styled(
+        meta.push(Line::from(Span::styled(
             format!("Note: {caveat}"),
             app.theme.bold(app.theme.warn),
         )));
     }
-    lines.push(Line::from(format!("File: {}", file_plan.file.display())));
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        "Exact diff (all changes for this file are applied together):",
+    meta.push(Line::from(format!("File: {}", file_plan.file.display())));
+    meta.push(Line::from(""));
+    meta.push(Line::from(Span::styled(
+        "Exact diff (all changes for this file apply together; ←/→ scroll):",
         app.theme.bold(app.theme.accent),
     )));
+
+    let mut lines: Vec<Line> = Vec::new();
+    for line in meta {
+        let text = line.to_string();
+        for segment in super::widgets::wrap_words(&text, width.saturating_sub(2)) {
+            lines.push(Line::from(segment));
+        }
+    }
     for diff_line in file_plan.diff.lines() {
         let style = if diff_line.starts_with('+') {
             app.theme.bold(app.theme.ok)
@@ -589,7 +669,7 @@ pub fn render_fix_preview(f: &mut Frame, area: Rect, app: &App) {
         } else if diff_line.starts_with("@@") {
             app.theme.bold(app.theme.info)
         } else {
-            app.theme.styled(app.theme.muted)
+            app.theme.muted_style()
         };
         lines.push(Line::from(Span::styled(diff_line.to_string(), style)));
     }
@@ -599,14 +679,24 @@ pub fn render_fix_preview(f: &mut Frame, area: Rect, app: &App) {
         app.theme.bold(app.theme.ok),
     )));
 
-    scroll_view(
-        f,
-        area,
-        " Fix preview · a apply · Esc back ",
-        lines,
-        app.fix_scroll,
-        &app.theme,
-    );
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(app.theme.styled(app.theme.border))
+        .title(Span::styled(" Fix preview ", app.theme.title_style()));
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+
+    let max_v = lines.len().saturating_sub(inner.height as usize);
+    let max_h = lines
+        .iter()
+        .map(|l| l.width())
+        .max()
+        .unwrap_or(0)
+        .saturating_sub(inner.width as usize);
+    let v = app.fix_scroll.min(max_v) as u16;
+    let h = app.fix_h_scroll.min(max_h) as u16;
+    let paragraph = Paragraph::new(lines).scroll((v, h));
+    f.render_widget(paragraph, inner);
 }
 
 // ---------------------------------------------------------------------------
@@ -692,7 +782,7 @@ pub fn render_apply_result(f: &mut Frame, area: Rect, app: &App) {
             )));
             lines.push(Line::from(Span::styled(
                 format!("  rollback: {}", applied.rollback),
-                app.theme.styled(app.theme.muted),
+                app.theme.muted_style(),
             )));
         }
         for err in &result.errors {
@@ -713,16 +803,10 @@ pub fn render_apply_result(f: &mut Frame, area: Rect, app: &App) {
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
         "Press Enter or Esc to return. Re-run diagnosis to refresh values.",
-        app.theme.styled(app.theme.muted),
+        app.theme.muted_style(),
     )));
 
     let width = area.width.saturating_sub(4) as usize;
-    let mut wrapped: Vec<Line> = Vec::new();
-    for line in lines {
-        let text = line.to_string();
-        for segment in super::widgets::wrap_words(&text, width) {
-            wrapped.push(Line::from(segment));
-        }
-    }
+    let wrapped = super::widgets::wrap_lines(lines, width);
     scroll_view(f, area, " Repair result ", wrapped, 0, &app.theme);
 }

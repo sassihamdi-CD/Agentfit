@@ -1,17 +1,17 @@
- AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
-
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-┌ Safe repair recommendations (1) · Enter preview ─────────────────────────────────────────────────────────────────────────────────┐
-│ INPUT_LIMIT_MISSING /provider/ollama/models/gpt-oss:20b-8k/limit/input                                                           │
-│   <unset> → 6144  (derived from existing limits)  in /home/developer/.config/opencode/opencode.json                                  │
+┌  Tool-call result  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│PASS — valid native tool call                                                                                                     │
+│Model: demo-coder:7b · 0 ms · done_reason: ?                                                                                      │
+│native tool_calls: true (count 1) · name match: true · valid JSON args: true · required args: true                                │
 │                                                                                                                                  │
+│What this means                                                                                                                   │
+│The model produced the expected native tool call.                                                                                 │
 │                                                                                                                                  │
+│Category: native_success                                                                                                          │
 │                                                                                                                                  │
-│                                                                                                                                  │
-│                                                                                                                                  │
-│                                                                                                                                  │
-│                                                                                                                                  │
-│                                                                                                                                  │
+│Scope: direct Ollama /api/chat only. A pass does NOT guarantee OpenCode end-to-end compatibility.                                 │
 │                                                                                                                                  │
 │                                                                                                                                  │
 │                                                                                                                                  │
@@ -41,4 +41,4 @@
 │                                                                                                                                  │
 │                                                                                                                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- ↑↓ select   Enter preview   Esc back
+ ↑↓ scroll   Esc back

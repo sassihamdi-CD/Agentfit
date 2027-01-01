@@ -4,6 +4,71 @@ All notable changes to AgentFit are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project follows
 semantic versioning while pre-1.0 (`0.x` may change the additive JSON schema).
 
+## [0.2.1] — 2027-01-01
+
+Terminal UX and visual-polish release. No diagnostic logic, JSON schema or
+CLI behavior changed; this is presentation, layout and test-coverage work on
+top of the v0.2.0 TUI.
+
+### Changed
+
+- **Readability/contrast:** primary text now uses the terminal's default
+  foreground (readable on dark *and* light backgrounds) instead of fixed
+  grey; secondary metadata uses the `DIM` attribute. Semantic colors
+  (success/warning/error/info) are applied consistently and reserved for
+  status. Selected list/menu rows render with a solid reversed + bold bar and
+  a `▸`/`>` marker, replacing the low-contrast accent-bold selection.
+- **Branding:** every screen shares a three-row header with a spaced
+  `A G E N T F I T` wordmark, the product tagline and a right-aligned
+  `✓ LOCAL-ONLY` privacy badge plus version. The menu details panel opens with
+  a short welcome line and a local-only assurance.
+- **Dashboard hierarchy:** new assessment banner gives a one-line verdict,
+  the single highest-priority problem and one explicit next action above the
+  count cards. Finding rows are two-line (wrapped title + dim diagnostic ID).
+- **Finding/report ordering:** every finding now leads with its human title,
+  then *What happened*, *Why it matters*, *Recommended action*; severity and
+  the diagnostic ID (plus location) are secondary metadata at the end. The
+  same ordering applies to the Markdown/plain report model.
+- **Tool-test result:** always shows the exact `Category: <error_kind>` and
+  safe `Detail:` text; distinguishes native success, content-encoded call,
+  decline, empty, truncation, multiple calls, bad arguments, missing required
+  arguments, wrong name, timeout, connect, HTTP/API error and decode.
+  Connectivity/server categories
+  display an explicit "infrastructure issue, not model incompatibility"
+  notice. The native-Ollama vs OpenCode end-to-end scope disclaimer is
+  retained.
+- **Responsive layout:** long descriptions, file paths and identifiers wrap
+  instead of clipping; the repair diff supports both vertical and **horizontal
+  scrolling (←/→ or h/l)**. The model inspector is a wide master–detail layout
+  and stacks on narrow terminals. The menu keeps all eight items visible down
+  to 42 columns with a compact description strip. Block titles were shortened
+  (shortcuts live in the context footer) to avoid border clipping.
+- **Toasts:** transient messages render in a dedicated full-width reversed
+  bar reserved in the layout instead of overlaying list/report rows.
+- **About** is now scrollable; the export path field scrolls horizontally and
+  shows the full wrapped destination.
+
+### Added
+
+- Deterministic screenshot generator (ignored test
+  `generate_screenshots`) producing 13 reviewed captures at 132×44, 44×22,
+  42×16, 48×26 and an ASCII fallback, from committed fixtures — no TTY or
+  Ollama needed.
+- New TUI tests for horizontal diff-scroll keys and for success/content/
+  timeout tool-result rendering; the finding-detail test now asserts the
+  title→what→why→action→metadata order. Total **136 tests passing**.
+- `docs/COMPLETION-v0.2.1.md` polish report and refreshed
+  `docs/screenshots/` set + index.
+
+### Verification
+
+- `cargo fmt --all -- --check` clean.
+- `cargo clippy --workspace --all-targets -- -D warnings` clean.
+- `cargo test --workspace`: 136 passed, 0 failed.
+- Release binary exercised in a real `tmux` PTY against live local Ollama:
+  menu → diagnosis → dashboard → finding → report → back → `q` exits `0`,
+  no panic and terminal restored.
+
 ## [0.2.0] — 2026-12-31
 
 Interactive terminal application (Ratatui + Crossterm) while preserving the

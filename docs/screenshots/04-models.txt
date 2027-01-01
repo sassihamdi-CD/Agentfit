@@ -1,0 +1,44 @@
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌ Ollama models (2) ───────────────────────────┐┌ Runtime detail ──────────────────────────────────────────────────────────────────┐
+│▸ demo-coder:7b                               ││Size: 4.2 GiB · Quant: Q4_K_M · Family: demoarch                                  │
+│    7B · native 32768 · running 8192 ·        ││Native context: 32768 · Modelfile num_ctx: 8192                                   │
+│    completion, tools                         ││Loaded: context 8192 · VRAM 3.9 GiB · expires 2026-12-30T23:00:00Z                │
+│                                              ││                                                                                  │
+│  demo-small:latest                           ││Context advice                                                                    │
+│    1.5B · native 8192 · running 4096 ·       ││Architecture KV parameters are incomplete; memory cost cannot be estimated.       │
+│    completion                                ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+│                                              ││                                                                                  │
+└──────────────────────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ select   Enter/t test model   Esc back

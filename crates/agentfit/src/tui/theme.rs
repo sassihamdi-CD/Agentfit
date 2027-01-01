@@ -1,7 +1,11 @@
 //! Terminal theme with explicit no-color and ASCII fallbacks.
 //!
-//! Meaning is always carried by text labels (`OK`, `WARN`, `ERR`, `INFO`);
-//! colors and glyphs are progressive enhancement only.
+//! Contrast strategy: primary text uses the terminal's default foreground
+//! (`Color::Reset`), so it stays readable on both dark and light backgrounds.
+//! Secondary metadata uses the `DIM` attribute rather than a fixed dark-gray
+//! palette color. Semantic colors are reserved for status only. Selection is
+//! rendered with `REVERSED`, producing a solid highlight bar from the
+//! terminal's own foreground/background — unmistakable on any theme.
 
 use ratatui::style::{Color, Modifier, Style};
 
@@ -37,7 +41,8 @@ pub const ASCII: Symbols = Symbols {
     spinner: &["|", "/", "-", "\\"],
 };
 
-/// Color palette (all ANSI, safe on dark terminals).
+/// Semantic palette. `text`/`muted` intentionally resolve to the terminal
+/// default foreground; use the dedicated style helpers for DIM/reverse.
 #[derive(Debug, Clone, Copy)]
 pub struct Theme {
     pub color: bool,
@@ -85,19 +90,39 @@ impl Theme {
             Theme {
                 color: true,
                 symbols,
+                // Bright, conventional ANSI that stays legible on dark backgrounds
+                // and remains distinguishable on light ones when bold.
                 title: Color::Cyan,
                 accent: Color::Magenta,
-                text: Color::Gray,
-                muted: Color::DarkGray,
+                text: Color::Reset,
+                muted: Color::Reset,
                 border: Color::DarkGray,
                 ok: Color::Green,
                 warn: Color::Yellow,
                 error: Color::Red,
-                info: Color::Blue,
+                info: Color::Cyan,
             }
         }
     }
 
+    /// Primary readable text (terminal default foreground).
+    pub fn text_style(&self) -> Style {
+        Style::default().fg(self.text)
+    }
+
+    /// Secondary metadata: default foreground with DIM (background-adaptive).
+    pub fn muted_style(&self) -> Style {
+        let base = Style::default().fg(self.muted);
+        if self.color {
+            base.add_modifier(Modifier::DIM)
+        } else {
+            // DIM is ignored by some dumb terminals; underline-free but still
+            // subordinate via no bold. Keep plain.
+            base
+        }
+    }
+
+    /// Semantic colored text.
     pub fn styled(&self, color: Color) -> Style {
         if self.color {
             Style::default().fg(color)
@@ -106,16 +131,24 @@ impl Theme {
         }
     }
 
+    /// Bold semantic/title text.
     pub fn bold(&self, color: Color) -> Style {
         let base = self.styled(color);
-        if self.color {
-            base.add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().add_modifier(Modifier::BOLD)
-        }
+        base.add_modifier(Modifier::BOLD)
+    }
+
+    /// Brand wordmark style.
+    pub fn wordmark(&self) -> Style {
+        self.bold(self.title).add_modifier(Modifier::BOLD)
     }
 
     pub fn title_style(&self) -> Style {
         self.bold(self.title)
+    }
+
+    /// Solid, background-independent selection bar. REVERSED swaps the
+    /// terminal's own foreground/background, so it stays visible on any theme.
+    pub fn selection(&self) -> Style {
+        Style::default().add_modifier(Modifier::REVERSED | Modifier::BOLD)
     }
 }

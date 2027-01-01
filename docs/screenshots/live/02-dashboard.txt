@@ -1,0 +1,44 @@
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ▲ 1 high-priority issue(s) need attention.
+  Top: Configured Ollama model is not available locally
+Next: Enter for what happened, why it matters and the steps.
+┌───────────────────────────────┐┌───────────────────────────────┐┌───────────────────────────────┐┌───────────────────────────────┐
+│CRITICAL                       ││HIGH                           ││WARNINGS                       ││FIXABLE                        │
+│0                              ││1                              ││3                              ││1                              │
+│                               ││                               ││                               ││                               │
+└───────────────────────────────┘└───────────────────────────────┘└───────────────────────────────┘└───────────────────────────────┘
+┌ Findings (6) — Enter details · r report · f fixes ───────────────────────────────────────────────────────────────────────────────┐
+│▸ ✗ [HIGH] Configured Ollama model is not available locally                                                                       │
+│         MODEL_NOT_INSTALLED                                                                                                      │
+│  ℹ [LOW] Small context budget for an agentic coding workflow                                                                     │
+│         CTX_SMALL_FOR_AGENTIC                                                                                                    │
+│  ℹ [LOW] No explicit input token limit                                                                                           │
+│         INPUT_LIMIT_MISSING                                                                                                      │
+│  ℹ [LOW] Model uses the unrecognized `tools` key                                                                                 │
+│         TOOLS_KEY_UNRECOGNIZED                                                                                                   │
+│  • [INFO] Ollama reached through an OpenAI-compatible provider                                                                   │
+│         OLLAMA_COMPAT_TRANSPORT                                                                                                  │
+│  • [INFO] Ollama allocates less context than the model's native window                                                           │
+│         OLLAMA_CONTEXT_ALLOCATION                                                                                                │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ findings   Enter details   r report   f fixes   m models   t test   o opencode   Esc menu

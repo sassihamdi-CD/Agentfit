@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "agentfit_version": "0.1.2",
+  "agentfit_version": "0.2.1",
   "generated_at": "2026-12-31T16:14:25Z",
   "command": "doctor",
   "environment": {

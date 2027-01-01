@@ -7,6 +7,20 @@ use super::app::{App, Screen};
 use super::report::{PBlock, Tone};
 use super::theme::Theme;
 
+/// Fit `text` on a single line, truncating with an ellipsis when too long.
+/// The full text remains available in the detail/report views.
+pub fn fit_line(text: &str, width: usize) -> String {
+    let width = width.max(4);
+    let count = text.chars().count();
+    if count <= width {
+        return text.to_string();
+    }
+    let keep = width.saturating_sub(1);
+    let mut out: String = text.chars().take(keep).collect();
+    out.push('…');
+    out
+}
+
 /// Word-wrap `text` to at most `width` columns (ASCII-safe, counts chars).
 pub fn wrap_words(text: &str, width: usize) -> Vec<String> {
     let width = width.max(12);
@@ -40,8 +54,8 @@ pub fn wrap_words(text: &str, width: usize) -> Vec<String> {
 
 fn tone_style(theme: &Theme, tone: Tone) -> Style {
     match tone {
-        Tone::Normal => theme.styled(theme.text),
-        Tone::Muted => theme.styled(theme.muted),
+        Tone::Normal => theme.text_style(),
+        Tone::Muted => theme.muted_style(),
         Tone::Good => theme.bold(theme.ok),
         Tone::Warn => theme.bold(theme.warn),
         Tone::Bad => theme.bold(theme.error),
@@ -90,6 +104,32 @@ pub fn plain_lines(blocks: &[PBlock], theme: &Theme, width: u16) -> Vec<Line<'st
     lines
 }
 
+/// Wrap already-styled lines while preserving each line's base style and any
+/// leading indentation. Used by detail views so semantic colors survive wrap.
+pub fn wrap_lines(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>> {
+    let wrap_width = width.max(12);
+    let mut out: Vec<Line<'static>> = Vec::new();
+    for line in lines {
+        let style = line.spans.first().map(|s| s.style).unwrap_or_default();
+        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        if text.is_empty() {
+            out.push(Line::from(""));
+            continue;
+        }
+        let indent_len = text.chars().take_while(|c| *c == ' ').count();
+        let indent: String = text.chars().take(indent_len).collect();
+        let content = text.trim_start_matches(' ');
+        let content_width = wrap_width.saturating_sub(indent_len).max(12);
+        for segment in wrap_words(content, content_width) {
+            out.push(Line::from(Span::styled(
+                format!("{indent}{segment}"),
+                style,
+            )));
+        }
+    }
+    out
+}
+
 /// Render a titled, bordered, vertically scrollable list of lines.
 pub fn scroll_view(
     f: &mut Frame,
@@ -112,28 +152,58 @@ pub fn scroll_view(
     f.render_widget(paragraph, inner);
 }
 
-/// Top brand header with a bottom separator.
+/// Compose a left brand cluster and a right status cluster on one row.
+fn brand_line(width: u16, left: Vec<Span<'static>>, right: Vec<Span<'static>>) -> Line<'static> {
+    let left_width: usize = left.iter().map(|s| s.content.chars().count()).sum();
+    let right_width: usize = right.iter().map(|s| s.content.chars().count()).sum();
+    let gap = (width as usize)
+        .saturating_sub(left_width + right_width + 2)
+        .max(1);
+    let mut spans = vec![Span::raw(" ")];
+    spans.extend(left);
+    spans.push(Span::raw(" ".repeat(gap)));
+    spans.extend(right);
+    Line::from(spans)
+}
+
+/// Consistent branded header: prominent wordmark, tagline, privacy badge.
 pub fn render_header(f: &mut Frame, area: Rect, app: &App) {
     let theme = &app.theme;
-    let cols = Layout::vertical([Constraint::Length(2), Constraint::Length(1)]).split(area);
+    let cols = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ])
+    .split(area);
 
-    let title = Line::from(vec![
-        Span::styled(" AGENTFIT", theme.bold(theme.title)),
-        Span::styled(
-            "  LOCAL AI CODING ENVIRONMENT DOCTOR",
-            theme.styled(theme.muted),
-        ),
-        Span::styled(
-            format!("  v{}", env!("CARGO_PKG_VERSION")),
-            theme.styled(theme.muted),
-        ),
-    ]);
-    f.render_widget(Paragraph::new(title), cols[0]);
+    let wordmark = Span::styled("A G E N T F I T", theme.wordmark());
+    let local = Span::styled(
+        format!("{} LOCAL-ONLY", theme.symbols.ok),
+        theme.bold(theme.ok),
+    );
+    let version = Span::styled(
+        format!("  v{} ", env!("CARGO_PKG_VERSION")),
+        theme.muted_style(),
+    );
+    f.render_widget(
+        Paragraph::new(brand_line(
+            cols[0].width,
+            vec![wordmark],
+            vec![local, version],
+        )),
+        cols[0],
+    );
 
-    let rule = "─".repeat(cols[1].width as usize);
+    let tagline = Line::from(Span::styled(
+        "  LOCAL AI CODING ENVIRONMENT DOCTOR",
+        theme.muted_style(),
+    ));
+    f.render_widget(Paragraph::new(tagline), cols[1]);
+
+    let rule = "─".repeat(cols[2].width as usize);
     f.render_widget(
         Paragraph::new(Line::from(Span::styled(rule, theme.styled(theme.border)))),
-        cols[1],
+        cols[2],
     );
 }
 
@@ -153,7 +223,7 @@ pub fn render_footer(f: &mut Frame, area: Rect, app: &App) {
         truncated.push('…');
         text = truncated;
     }
-    let style = app.theme.styled(app.theme.muted);
+    let style = app.theme.muted_style();
     f.render_widget(Paragraph::new(Line::from(Span::styled(text, style))), area);
 }
 
@@ -185,10 +255,15 @@ pub fn hints_for(screen: Screen) -> Vec<(&'static str, &'static str)> {
         Screen::TestResult => vec![("↑↓", "scroll"), ("Esc", "back")],
         Screen::OpenCode => vec![("↑↓/PgUp/PgDn", "scroll"), ("Esc", "back")],
         Screen::Fixes => vec![("↑↓", "select"), ("Enter", "preview"), ("Esc", "back")],
-        Screen::FixPreview => vec![("↑↓", "scroll diff"), ("a", "apply…"), ("Esc", "back")],
+        Screen::FixPreview => vec![
+            ("↑↓", "vertical"),
+            ("←→/hl", "horizontal"),
+            ("a", "apply…"),
+            ("Esc", "back"),
+        ],
         Screen::ConfirmApply => vec![("y/Enter", "confirm apply"), ("n/Esc", "cancel")],
         Screen::ApplyResult => vec![("Enter/Esc", "back")],
-        Screen::About => vec![("Enter/Esc", "back")],
+        Screen::About => vec![("↑↓", "scroll"), ("Enter/Esc", "back")],
     }
 }
 

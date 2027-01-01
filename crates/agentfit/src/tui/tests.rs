@@ -25,6 +25,9 @@ fn sample_report() -> DoctorReport {
 /// Feed a completed diagnosis through the real worker-message path.
 fn load_sample(app: &mut App) {
     app.handle_worker(WorkerMsg::Diagnosis(Ok(sample_report())));
+    // Screenshots and most assertions target the stable screen, not the
+    // transient completion toast (toast behavior is covered separately).
+    app.toast = None;
 }
 
 /// Build a sample report whose fix `file` targets point at a real temp copy of
@@ -53,6 +56,7 @@ fn report_with_writable_fix_targets() -> (tempfile::TempDir, DoctorReport) {
 fn load_writable_sample(app: &mut App) -> tempfile::TempDir {
     let (dir, report) = report_with_writable_fix_targets();
     app.handle_worker(WorkerMsg::Diagnosis(Ok(report)));
+    app.toast = None;
     dir
 }
 
@@ -168,7 +172,14 @@ fn dashboard_opens_finding_detail_and_back() {
     app.handle_key(key(KeyCode::Enter));
     assert_eq!(app.screen, Screen::FindingDetail);
     let text = render(&app, 100, 30);
-    assert!(text.contains("What was detected"));
+    // Priority order: title, what, why, action, then secondary metadata.
+    assert!(text.contains("What happened"));
+    assert!(text.contains("Why it matters"));
+    assert!(text.contains("Recommended action"));
+    assert!(text.contains("Severity:"));
+    assert!(text.contains("ID:"));
+    // Old internal-style heading must not return.
+    assert!(!text.contains("What was detected"));
     app.handle_key(key(KeyCode::Esc));
     assert_eq!(app.screen, Screen::Dashboard);
 }
@@ -267,8 +278,8 @@ fn successful_apply_lists_backup_and_rollback() {
 fn empty_state_screens_render_without_data() {
     let app = App::new();
     // Menu at standard and narrow widths.
-    assert!(render(&app, 100, 30).contains("AGENTFIT"));
-    assert!(render(&app, 44, 16).contains("AGENTFIT"));
+    assert!(render(&app, 100, 30).replace(' ', "").contains("AGENTFIT"));
+    assert!(render(&app, 44, 16).replace(' ', "").contains("AGENTFIT"));
 
     for screen in [
         Screen::Dashboard,
@@ -304,15 +315,21 @@ fn data_screens_render_at_wide_and_narrow_sizes() {
         app.screen = screen;
         let wide = render(&app, 140, 44);
         let narrow = render(&app, 42, 12);
-        assert!(wide.contains("AGENTFIT"), "wide {screen:?}");
-        assert!(narrow.contains("AGENTFIT"), "narrow {screen:?}");
+        assert!(
+            wide.replace(' ', "").contains("AGENTFIT"),
+            "wide {screen:?}"
+        );
+        assert!(
+            narrow.replace(' ', "").contains("AGENTFIT"),
+            "narrow {screen:?}"
+        );
     }
 
     // Long report scrolled far down still renders (clamped, no panic).
     app.screen = Screen::Report;
     app.report_scroll = 10_000;
     let scrolled = render(&app, 100, 24);
-    assert!(scrolled.contains("AGENTFIT"));
+    assert!(scrolled.replace(' ', "").contains("AGENTFIT"));
 }
 
 #[test]
@@ -356,4 +373,191 @@ fn theme_ascii_fallback_uses_text_glyphs() {
 #[allow(dead_code)]
 fn _arc_marker(r: Arc<DoctorReport>) -> Arc<DoctorReport> {
     r
+}
+
+// --- Horizontal diff scrolling --------------------------------------------
+
+#[test]
+fn fix_preview_supports_horizontal_scroll_keys() {
+    let mut app = App::new();
+    let _dir = load_writable_sample(&mut app);
+    app.screen = Screen::Dashboard;
+    app.handle_key(key(KeyCode::Char('f')));
+    app.handle_key(key(KeyCode::Enter));
+    assert_eq!(app.screen, Screen::FixPreview);
+    assert_eq!(app.fix_h_scroll, 0);
+    app.handle_key(key(KeyCode::Right));
+    assert!(app.fix_h_scroll >= 8, "h-scroll should advance");
+    app.handle_key(key(KeyCode::Left));
+    assert_eq!(app.fix_h_scroll, 0, "h-scroll should clamp at zero");
+}
+
+// --- Tool-test result categories -------------------------------------------
+
+fn tool_fixture(name: &str) -> agentfit_core::ollama::types::ToolTestReport {
+    let raw = match name {
+        "success" => include_str!("../../testdata/tool-success.json"),
+        "content" => include_str!("../../testdata/tool-content-call.json"),
+        "timeout" => include_str!("../../testdata/tool-timeout.json"),
+        _ => panic!("unknown fixture"),
+    };
+    serde_json::from_str(raw).expect("tool fixture deserializes")
+}
+
+#[test]
+fn tool_result_renders_success_and_categories() {
+    let mut app = App::new();
+    app.screen = Screen::TestResult;
+    app.test = Some(tool_fixture("success"));
+    let out = render(&app, 110, 30);
+    assert!(out.contains("PASS"));
+    assert!(out.contains("count 1"));
+
+    app.test = Some(tool_fixture("content"));
+    let out = render(&app, 110, 30);
+    assert!(out.contains("tool_call_in_content"));
+    assert!(out.contains("ordinary content"));
+
+    app.test = Some(tool_fixture("timeout"));
+    let out = render(&app, 110, 30);
+    assert!(out.contains("Category: timeout"));
+    assert!(out.contains("connectivity/server issue"));
+
+    // Every validation category the core can emit has an explicit explanation.
+    let mut missing = tool_fixture("success");
+    missing.ok = false;
+    missing.error_kind = Some("missing_required_arguments".to_string());
+    app.test = Some(missing);
+    let out = render(&app, 110, 30);
+    assert!(out.contains("Category: missing_required_arguments"));
+    assert!(out.contains("omitted one or more required arguments"));
+}
+
+// --- Deterministic screenshot generation (run explicitly) ------------------
+//
+// AGENTFIT_WRITE_SCREENSHOTS=1 cargo test -p agentfit --bin agentfit \
+//   generate_screenshots -- --ignored --nocapture
+//
+// Writes the reviewed .txt captures into docs/screenshots using the real
+// renderer on Ratatui's TestBackend with deterministic fixtures — no TTY or
+// Ollama required.
+#[test]
+#[ignore = "writes documentation screenshots"]
+fn generate_screenshots() {
+    if std::env::var("AGENTFIT_WRITE_SCREENSHOTS").as_deref() != Ok("1") {
+        eprintln!("set AGENTFIT_WRITE_SCREENSHOTS=1 to write screenshots");
+        return;
+    }
+    // Canonical docs show the default Unicode/color theme even when the
+    // developer shell exports NO_COLOR/TERM=dumb. The ASCII path is captured
+    // separately below. This filtered test runs in its own process.
+    // SAFETY: this filtered test runs as the only test in its process.
+    unsafe {
+        std::env::remove_var("NO_COLOR");
+        std::env::remove_var("AGENTFIT_NO_COLOR");
+        std::env::set_var("TERM", "xterm-256color");
+    }
+
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/screenshots");
+    std::fs::create_dir_all(&dir).unwrap();
+
+    fn rows(app: &App, w: u16, h: u16) -> String {
+        let backend = TestBackend::new(w, h);
+        let mut term = Terminal::new(backend).unwrap();
+        term.draw(|f| crate::tui::render::draw(f, app)).unwrap();
+        let buf = term.backend().buffer();
+        let mut out = String::new();
+        for y in 0..buf.area.height {
+            let mut line = String::new();
+            for x in 0..buf.area.width {
+                line.push_str(buf[(x, y)].symbol());
+            }
+            out.push_str(line.trim_end());
+            out.push('\n');
+        }
+        out
+    }
+    fn save(dir: &std::path::Path, name: &str, content: String) {
+        let bytes = content.len();
+        std::fs::write(dir.join(name), content).unwrap();
+        println!("wrote {name} ({bytes} bytes)");
+    }
+
+    // 01 main menu (fresh app, welcome/details panel).
+    save(&dir, "01-menu.txt", rows(&App::new(), 132, 44));
+
+    // 02 dashboard with assessment banner + cards + findings.
+    let mut app = App::new();
+    load_sample(&mut app);
+    app.screen = Screen::Dashboard;
+    save(&dir, "02-dashboard.txt", rows(&app, 132, 44));
+
+    // 03 finding detail (what / why / action / metadata order).
+    app.selected_finding = 0;
+    app.handle_key(key(KeyCode::Enter));
+    save(&dir, "03-finding-detail.txt", rows(&app, 132, 44));
+
+    // 04 model inspector.
+    let mut app = App::new();
+    load_sample(&mut app);
+    app.screen = Screen::Models;
+    save(&dir, "04-models.txt", rows(&app, 132, 44));
+
+    // 05 tool probe success.
+    let mut app = App::new();
+    app.screen = Screen::TestResult;
+    app.test = Some(tool_fixture("success"));
+    save(&dir, "05-tool-test-success.txt", rows(&app, 132, 44));
+
+    // 06 tool probe failure: call encoded in content.
+    let mut app = App::new();
+    app.screen = Screen::TestResult;
+    app.test = Some(tool_fixture("content"));
+    save(&dir, "06-tool-test-failure.txt", rows(&app, 132, 44));
+
+    // 07 report viewer.
+    let mut app = App::new();
+    load_sample(&mut app);
+    app.screen = Screen::Report;
+    app.report_scroll = 0;
+    save(&dir, "07-report.txt", rows(&app, 132, 44));
+
+    // 08 repair diff preview (writable temp targets; nothing applied).
+    let mut app = App::new();
+    let _tmp = load_writable_sample(&mut app);
+    app.screen = Screen::Dashboard;
+    app.handle_key(key(KeyCode::Char('f')));
+    app.handle_key(key(KeyCode::Enter));
+    save(&dir, "08-fix-preview.txt", rows(&app, 132, 44));
+
+    // 09 narrow menu.
+    save(&dir, "09-narrow-menu.txt", rows(&App::new(), 42, 16));
+
+    // 10 narrow dashboard (banner + wrapped finding rows).
+    let mut app = App::new();
+    load_sample(&mut app);
+    app.screen = Screen::Dashboard;
+    save(&dir, "10-narrow-dashboard.txt", rows(&app, 44, 22));
+
+    // 11 narrow finding detail (long text wrapping).
+    app.selected_finding = 0;
+    app.handle_key(key(KeyCode::Enter));
+    save(&dir, "11-narrow-finding.txt", rows(&app, 44, 24));
+
+    // 12 narrow report viewer.
+    let mut app = App::new();
+    load_sample(&mut app);
+    app.screen = Screen::Report;
+    save(&dir, "12-narrow-report.txt", rows(&app, 48, 26));
+
+    // 13 explicit ASCII / no-color fallback (forced, independent of env).
+    let mut app = App::new();
+    app.theme = crate::tui::theme::Theme {
+        color: false,
+        symbols: crate::tui::theme::ASCII,
+        ..app.theme
+    };
+    save(&dir, "13-ascii-fallback.txt", rows(&app, 100, 24));
+
+    eprintln!("screenshots written to {}", dir.display());
 }

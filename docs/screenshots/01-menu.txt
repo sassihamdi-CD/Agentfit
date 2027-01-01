@@ -1,18 +1,18 @@
- AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
-
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-┌ AgentFit ──────────────────────────────────────────────────────┐┌ Details ───────────────────────────────────────────────────────┐
-│ > Run full diagnosis                                           ││Run full diagnosis                                              │
-│   Test model tool-calling                                      ││                                                                │
-│   Inspect Ollama models and runtime                            ││Environment, Ollama, OpenCode and findings                      │
-│   Inspect OpenCode configuration                               ││                                                                │
-│   Review diagnostic report                                     ││No diagnosis yet.                                               │
-│   Review and apply recommended fixes                           ││Choose “Run full diagnosis” to begin.                           │
-│   About AgentFit                                               ││                                                                │
-│   Exit                                                         ││Everything runs locally. No telemetry.                          │
+┌ Menu ──────────────────────────────────────────────────────────┐┌ Details ───────────────────────────────────────────────────────┐
+│▸ Run full diagnosis                                            ││Understand your local AI setup.                                 │
+│  Test model tool-calling                                       ││Detect problems · verify tool calling · fix configuration       │
+│  Inspect Ollama models and runtime                             ││safely.                                                         │
+│  Inspect OpenCode configuration                                ││                                                                │
+│  Review diagnostic report                                      ││Run full diagnosis                                              │
+│  Review and apply recommended fixes                            ││Environment, Ollama, OpenCode and findings                      │
+│  About AgentFit                                                ││                                                                │
+│  Exit                                                          ││No diagnosis yet.                                               │
+│                                                                ││Choose “Run full diagnosis” to begin.                           │
 │                                                                ││                                                                │
-│                                                                ││                                                                │
-│                                                                ││                                                                │
+│                                                                ││✓ Local-only · no telemetry · no uploads                        │
 │                                                                ││                                                                │
 │                                                                ││                                                                │
 │                                                                ││                                                                │

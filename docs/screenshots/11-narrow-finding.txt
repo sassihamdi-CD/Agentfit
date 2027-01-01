@@ -1,0 +1,24 @@
+ A G E N T F I T      ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────
+┌  Finding detail  ────────────────────────┐
+│compaction.keep.tokens is >= the          │
+│configured context                        │
+│                                          │
+│What happened                             │
+│compaction.keep.tokens is 40000, but the  │
+│reference limit.context is 32768. The     │
+│retained tail alone would fill the        │
+│window, leaving no room for new turns or  │
+│the compaction request itself.            │
+│                                          │
+│Why it matters                            │
+│The retained tail alone can fill the      │
+│window, leaving no room for new turns or  │
+│the compaction request.                   │
+│                                          │
+│Recommended action                        │
+│  1. Reduce compaction.keep.tokens well   │
+│  below 32768 (the OpenCode docs example  │
+└──────────────────────────────────────────┘
+ ↑↓/PgUp/PgDn scroll   Esc back

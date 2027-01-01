@@ -1,25 +1,25 @@
- AGENTFIT  LOCAL AI CODING ENVIRONMENT DOCTOR  v0.2.0
-
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.2.1
+  LOCAL AI CODING ENVIRONMENT DOCTOR
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-┌  Fix preview · a apply · Esc back  ──────────────────────────────────────────────────────────────────────────────────────────────┐
-│INPUT_LIMIT_MISSING — /provider/ollama/models/gpt-oss:20b-8k/limit/input                                                          │
-│input: <unset> → 6144 (basis: derived from existing limits)                                                                       │
-│Note: Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a separ│
-│File: /home/developer/.config/opencode/opencode.json                                                                                  │
+┌  Tool-call result  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│FAIL — no valid native tool call                                                                                                  │
+│Model: qwen2.5-coder:3b · 0 ms · done_reason: stop                                                                                │
+│native tool_calls: false (count 0) · name match: true · valid JSON args: true · required args: true                               │
 │                                                                                                                                  │
-│Exact diff (all changes for this file are applied together):                                                                      │
-│@@ -188,7 +188,8 @@                                                                                                               │
-│           "tools": true,                                                                                                         │
-│           "limit": {                                                                                                             │
-│             "context": 8192,                                                                                                     │
-│-            "output": 2048                                                                                                       │
-│+            "output": 2048,                                                                                                      │
-│+            "input": 6144                                                                                                        │
-│           }                                                                                                                      │
-│         }                                                                                                                        │
-│       }                                                                                                                          │
+│Tool call found inside ordinary content                                                                                           │
+│Format: bare_json · name: agentfit_ping · args valid: true                                                                        │
+│The model placed the call in message.content; Ollama and the OpenAI-compatible adapter only expose native message.tool_calls, so  │
+│runtimes will not execute it.                                                                                                     │
 │                                                                                                                                  │
-│Press 'a' to review and apply all safe changes with an automatic timestamped backup.                                              │
+│What this means                                                                                                                   │
+│The model understood the tool but serialized the call as ordinary content instead of the native tool_calls channel.               │
+│                                                                                                                                  │
+│Category: tool_call_in_content                                                                                                    │
+│Detail: Model serialized the call into message content (bare_json) instead of the native tool_calls field; Ollama/OpenCode only   │
+│execute native calls. The embedded call itself looks well formed, but the channel is unsupported by the runtime.                  │
+│                                                                                                                                  │
+│Scope: direct Ollama /api/chat only. A pass does NOT guarantee OpenCode end-to-end compatibility.                                 │
+│                                                                                                                                  │
 │                                                                                                                                  │
 │                                                                                                                                  │
 │                                                                                                                                  │
@@ -41,4 +41,4 @@
 │                                                                                                                                  │
 │                                                                                                                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- ↑↓ scroll diff   a apply…   Esc back
+ ↑↓ scroll   Esc back

@@ -367,26 +367,29 @@ fn problems(b: &mut Vec<PBlock>, r: &DoctorReport) {
         return;
     }
     for (i, f) in r.findings.iter().enumerate() {
-        b.push(PBlock::H3(format!(
-            "{}. [{}] {} — {}",
-            i + 1,
-            f.severity.label(),
-            f.title,
-            f.id
-        )));
+        // 1. Human-readable title first.
+        b.push(PBlock::H3(format!("{}. {}", i + 1, f.title)));
+        // 2. What happened.
         b.push(PBlock::Line(
-            PLine::new(format!("What was detected: {}", f.message)).indent(1),
+            PLine::new(format!("What happened: {}", f.message)).indent(1),
         ));
+        // 3. Why it matters.
         b.push(PBlock::Line(
             PLine::new(format!("Why it matters: {}", why_matters(&f.id)))
                 .tone(Tone::Muted)
                 .indent(1),
         ));
-        if !f.remediation.is_empty() {
+        // 4. Recommended action.
+        if f.remediation.is_empty() {
             b.push(PBlock::Line(
-                PLine::new("What you can do next:")
-                    .indent(1)
-                    .tone(Tone::Info),
+                PLine::new(
+                    "Recommended action: review the details and re-run diagnosis after changes.",
+                )
+                .indent(1),
+            ));
+        } else {
+            b.push(PBlock::Line(
+                PLine::new("Recommended action:").indent(1).tone(Tone::Info),
             ));
             for (j, step) in f.remediation.iter().enumerate() {
                 b.push(PBlock::Line(
@@ -394,13 +397,16 @@ fn problems(b: &mut Vec<PBlock>, r: &DoctorReport) {
                 ));
             }
         }
+        // 5. Severity + diagnostic id + location as secondary metadata.
+        let mut meta = format!("Severity: {}  ·  ID: {}", f.severity.label(), f.id);
         if let Some(t) = &f.target {
-            b.push(PBlock::Line(
-                PLine::new(format!("Location: {} {}", t.file.display(), t.pointer))
-                    .tone(Tone::Muted)
-                    .indent(1),
+            meta.push_str(&format!(
+                "  ·  Location: {} {}",
+                t.file.display(),
+                t.pointer
             ));
         }
+        b.push(PBlock::Line(PLine::new(meta).tone(Tone::Muted).indent(1)));
         b.push(PBlock::Blank);
     }
 }
