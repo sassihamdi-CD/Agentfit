@@ -340,10 +340,7 @@ async fn fix_preserves_symlink_and_writes_real_target() {
     // Backup sits next to the canonical real target.
     assert!(applied.backup.exists());
     let canonical_real_dir = real_dir.canonicalize().unwrap();
-    assert_eq!(
-        applied.backup.parent(),
-        Some(canonical_real_dir.as_path())
-    );
+    assert_eq!(applied.backup.parent(), Some(canonical_real_dir.as_path()));
 
     // Rollback restores the real target and the link keeps working.
     std::fs::copy(&applied.backup, &real_file).unwrap();
