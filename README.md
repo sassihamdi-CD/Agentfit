@@ -396,4 +396,9 @@ The development log with the full feature/test status is in
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+AgentFit is dual-licensed under either:
+
+- Apache License, Version 2.0 ([`LICENSE-APACHE`](LICENSE-APACHE))
+- MIT license ([`LICENSE-MIT`](LICENSE-MIT))
+
+You may choose either license at your option.
