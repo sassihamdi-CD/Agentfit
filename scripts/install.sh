@@ -6,15 +6,15 @@
 # a user-writable directory (default ~/.local/bin). No sudo required.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/sassihamdi-CD/Agentfit/master/scripts/install.sh | bash
 #
 # Environment overrides:
-#   AGENTFIT_REPO         GitHub owner/repo (default AdriForge/agentfit)
+#   AGENTFIT_REPO         GitHub owner/repo (default sassihamdi-CD/Agentfit)
 #   AGENTFIT_VERSION      Version tag without 'v', e.g. 0.3.0 (default: latest)
 #   AGENTFIT_INSTALL_DIR  Destination directory (default ~/.local/bin)
 set -euo pipefail
 
-REPO="${AGENTFIT_REPO:-AdriForge/agentfit}"
+REPO="${AGENTFIT_REPO:-sassihamdi-CD/Agentfit}"
 INSTALL_DIR="${AGENTFIT_INSTALL_DIR:-$HOME/.local/bin}"
 VERSION="${AGENTFIT_VERSION:-}"
 

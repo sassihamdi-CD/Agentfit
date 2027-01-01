@@ -26,7 +26,7 @@ Requirements:
   checks.
 
 ```bash
-git clone https://github.com/AdriForge/agentfit.git
+git clone https://github.com/sassihamdi-CD/Agentfit.git
 cd agentfit
 cargo build --workspace
 ```

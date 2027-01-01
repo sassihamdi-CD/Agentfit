@@ -142,10 +142,9 @@ against the built executable and reject any required GLIBC symbol newer than
 - TUI uses default/environment config discovery; custom `--config` /
   `--ollama-url` / `--json` remain CLI-only.
 - Context-memory advice remains heuristic (`docs/LIMITATIONS.md`).
-- Install scripts download from `github.com/AdriForge/agentfit`; if the
-  canonical GitHub owner differs, update `REPO` defaults in
-  `scripts/install.sh`, `scripts/install.ps1`, the README and issue-template
-  links before release.
+- As of v0.3.1, the canonical repository is `sassihamdi-CD/Agentfit`.
+  Installer defaults, README instructions and issue-template links have
+  been aligned with this location. Revisit them if ownership changes.
 
 ## 7. Exact release instructions (maintainer)
 

@@ -15,7 +15,7 @@ database or administrator privileges for a user-local install.
 ## Quick install (Linux / macOS)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/sassihamdi-CD/Agentfit/master/scripts/install.sh | bash
 ```
 
 The script detects your OS/architecture, downloads the matching archive from
@@ -25,14 +25,14 @@ the GitHub Release, verifies it against `SHA256SUMS`, and installs to
 Pin a version or directory:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.sh \
+curl -fsSL https://raw.githubusercontent.com/sassihamdi-CD/Agentfit/master/scripts/install.sh \
   | env AGENTFIT_VERSION=0.3.1 AGENTFIT_INSTALL_DIR="$HOME/bin" bash
 ```
 
 ## Windows (PowerShell)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "iwr https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.ps1 -useb | iex"
+powershell -ExecutionPolicy Bypass -c "iwr https://raw.githubusercontent.com/sassihamdi-CD/Agentfit/master/scripts/install.ps1 -useb | iex"
 ```
 
 This installs `agentfit.exe` to `%LOCALAPPDATA%\Programs\AgentFit`, verifies
@@ -41,7 +41,7 @@ the terminal). No administrator prompt.
 
 ## Manual download
 
-1. Open the [Releases page](https://github.com/AdriForge/agentfit/releases).
+1. Open the [Releases page](https://github.com/sassihamdi-CD/Agentfit/releases).
 2. Download the archive for your platform:
 
    | Platform | Archive |
@@ -71,7 +71,7 @@ the terminal). No administrator prompt.
 Requires Rust ≥ 1.85 (edition 2024):
 
 ```bash
-git clone https://github.com/AdriForge/agentfit.git
+git clone https://github.com/sassihamdi-CD/Agentfit.git
 cd agentfit
 cargo install --path crates/agentfit --locked
 # or, without installing:

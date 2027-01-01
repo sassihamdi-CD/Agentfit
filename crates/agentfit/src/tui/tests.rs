@@ -612,11 +612,16 @@ fn generate_screenshots() {
 
     // 08 repair diff preview (writable temp targets; nothing applied).
     let mut app = App::new();
-    let _tmp = load_writable_sample(&mut app);
+    let tmp = load_writable_sample(&mut app);
     app.screen = Screen::Dashboard;
     app.handle_key(key(KeyCode::Char('f')));
     app.handle_key(key(KeyCode::Enter));
-    save(&dir, "08-fix-preview.txt", rows(&app, 132, 44));
+
+    // The real temp directory is required for writable fix targets, but its
+    // randomly generated name must not leak into the committed screenshot.
+    let temp_path = tmp.path().display().to_string();
+    let preview = rows(&app, 132, 44).replace(&temp_path, "<TEMP_DIR>");
+    save(&dir, "08-fix-preview.txt", preview);
 
     // 08b export overwrite confirmation (report behind the modal).
     let mut app = App::new();
