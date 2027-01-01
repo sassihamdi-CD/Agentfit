@@ -297,7 +297,8 @@ mod tests {
         symlink(&real, &link).unwrap();
 
         let resolved = resolve_write_target(&link).unwrap();
-        assert_eq!(resolved, real);
+        let expected_target = std::fs::canonicalize(&real).unwrap();
+        assert_eq!(resolved, expected_target);
         assert!(
             std::fs::symlink_metadata(&link)
                 .unwrap()
