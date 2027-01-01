@@ -126,7 +126,7 @@ Ratatui interface. On first launch it shows a branded welcome and starts a
 commands to memorize and nothing is changed:
 
 ```text
- A G E N T F I T                              ✓ LOCAL-ONLY   v0.2.1
+ A G E N T F I T                              ✓ LOCAL-ONLY   v0.3.1
   LOCAL AI CODING ENVIRONMENT DOCTOR
 ┌ Menu ──────────────────────────────┐ ┌ Details ───────────────────────────┐
 │▸ Run full diagnosis                │ │ Understand your local AI setup.     │
@@ -180,8 +180,9 @@ captures are in [`docs/screenshots/`](docs/screenshots/).
 - [`docs/JSON_SCHEMA.md`](docs/JSON_SCHEMA.md) — stable `doctor --json` schema.
 - [`docs/SECURITY.md`](docs/SECURITY.md) — threat model, redaction limits, repair safety.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — development, tests and PR process.
-- [`docs/AUDIT-v0.3.0.md`](docs/AUDIT-v0.3.0.md) — the v0.3.0 repository audit.
+- [`docs/AUDIT-v0.3.0.md`](docs/AUDIT-v0.3.0.md) — the v0.3.1 repository audit.
 - [`docs/RELEASE-READINESS-v0.3.0.md`](docs/RELEASE-READINESS-v0.3.0.md) — verification results and release steps.
+- [`docs/RELEASE-HARDENING-v0.3.1.md`](docs/RELEASE-HARDENING-v0.3.1.md) — follow-up Linux compatibility and installer hardening notes.
 - [`CHANGELOG.md`](CHANGELOG.md) — release history.
 
 **No-color / minimal terminals:** set `NO_COLOR` (or `AGENTFIT_NO_COLOR`) to

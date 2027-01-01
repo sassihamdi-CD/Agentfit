@@ -3,12 +3,14 @@
 AgentFit is a single static-ish Rust binary. It does not require a runtime,
 database or administrator privileges for a user-local install.
 
-> Platform status: **Linux x86_64 is built and smoke-tested by the
-> maintainers.** Linux ARM64, Windows x86_64, macOS Apple Silicon and macOS
-> Intel binaries are produced by the release workflow and covered by the CI
-> test matrix on native runners, but the maintainer cannot manually run all of
-> them before the first public release. Check the release notes for the
-> verified matrix of the version you install.
+> Platform status: the v0.3.0 Linux x86_64 artifact was tested on Ubuntu
+> 24.04 but an independent compatibility test found that it requires GLIBC
+> 2.39, so it does **not** run on Ubuntu 22.04 / Debian 12. The v0.3.1 release
+> candidate changes Linux builds to Ubuntu 22.04 native x86_64 and ARM64
+> runners and enforces a **GLIBC 2.35** maximum. This baseline is not considered
+> released or supported until the tagged GitHub Actions workflow passes and
+> the resulting artifacts are smoke-tested. Check the release notes for the
+> verified platform matrix of the version you install.
 
 ## Quick install (Linux / macOS)
 
@@ -23,9 +25,8 @@ the GitHub Release, verifies it against `SHA256SUMS`, and installs to
 Pin a version or directory:
 
 ```bash
-AGENTFIT_VERSION=0.3.0 \
-AGENTFIT_INSTALL_DIR="$HOME/bin" \
-  curl -fsSL https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/AdriForge/agentfit/master/scripts/install.sh \
+  | env AGENTFIT_VERSION=0.3.1 AGENTFIT_INSTALL_DIR="$HOME/bin" bash
 ```
 
 ## Windows (PowerShell)

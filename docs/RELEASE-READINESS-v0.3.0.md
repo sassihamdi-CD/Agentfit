@@ -57,12 +57,31 @@ explicitly with `AGENTFIT_WRITE_SCREENSHOTS=1` and produced 15 `.txt` captures.
   - `doctor --json` → schema `1.0.0`, version `0.3.0`, 3 findings (offline URL)
   - PTY dashboard smoke from the extracted binary → dashboard rendered, no panic
 
+## Post-review compatibility finding (2027-01-01)
+
+An independent runtime check of the uploaded Linux x86_64 release artifact
+found that it requires GLIBC symbols through 2.39. The artifact therefore
+**does not run on Ubuntu 22.04** (GLIBC 2.35); a container smoke test failed
+with missing `GLIBC_2.38` and `GLIBC_2.39` symbols. The original host smoke test
+only established compatibility with the maintainer's Ubuntu 24.04 system.
+
+The follow-up release candidate changes Linux release builds to native Ubuntu
+22.04 x86_64 and ARM64 hosted runners and adds an explicit `readelf` gate with
+a GLIBC 2.35 maximum. The ARM64 hosted runner is intended for the public GitHub
+repository. These candidate workflow changes are **not validated until the
+public GitHub Actions run succeeds**.
+
+The previous `macos-14` and `macos-13` runner labels are also replaced in the
+candidate workflows with currently documented `macos-15` and
+`macos-15-intel` labels. See the current
+[GitHub-hosted runners reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+
 ## 3. Platform / distribution matrix
 
 | Target | CI workflow | Maintainer hands-on | Release artifact |
 | --- | --- | --- | --- |
 | `x86_64-unknown-linux-gnu` | yes (test) | **Yes** (build, tests, PTY, packaged archive) | tar.gz |
-| `aarch64-unknown-linux-gnu` | release via `cross` | No | tar.gz (CI-built) |
+| `aarch64-unknown-linux-gnu` | release via `cross` (original workflow; now superseded by the post-review candidate) | No | tar.gz (CI-built) |
 | `x86_64-pc-windows-msvc` | yes (native runner test) | No | zip (CI-built) |
 | `aarch64-apple-darwin` | yes (macOS 14 runner test) | No | tar.gz (CI-built) |
 | `x86_64-apple-darwin` | yes (macOS 13 runner test) | No | tar.gz (CI-built) |
@@ -74,6 +93,24 @@ the maintainer. The release workflow only creates the GitHub Release after
 all five build jobs succeed; the maintainer should still smoke-test at least
 one Windows and one macOS archive (or wait for CI test-matrix evidence) before
 announcing broad support.
+
+### Follow-up v0.3.1 candidate matrix
+
+The candidate workflows now use the following native runner labels. This is a
+configuration change only; all five jobs still require a successful public
+GitHub Actions run before platform support is announced.
+
+| Target | Candidate runner | Build method |
+| --- | --- | --- |
+| `x86_64-unknown-linux-gnu` | `ubuntu-22.04` | native |
+| `aarch64-unknown-linux-gnu` | `ubuntu-22.04-arm` | native (public repositories) |
+| `x86_64-pc-windows-msvc` | `windows-2025` | native |
+| `aarch64-apple-darwin` | `macos-15` | native Apple Silicon |
+| `x86_64-apple-darwin` | `macos-15-intel` | native Intel |
+
+The Linux release jobs additionally run `scripts/check-glibc-baseline.sh`
+against the built executable and reject any required GLIBC symbol newer than
+2.35 before packaging.
 
 ## 4. Security work performed
 

@@ -40,13 +40,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-          - os: windows-latest
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: windows-2025
             target: x86_64-pc-windows-msvc
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
-          - os: macos-13
+          - os: macos-15-intel
             target: x86_64-apple-darwin
     steps:
       - uses: actions/checkout@v4
@@ -64,6 +66,11 @@ jobs:
 
       - name: Test
         run: cargo test --workspace --target ${{ matrix.target }}
+
+      - name: Test Windows installer PATH handling
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-install-path.ps1
 
   security:
     name: cargo audit · cargo deny

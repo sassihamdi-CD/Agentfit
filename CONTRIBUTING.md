@@ -104,5 +104,7 @@ reporting.
 
 ## Release process
 
-Maintainers: see [`docs/RELEASE-v0.3.0.md`](docs/RELEASE-v0.3.0.md) for the
-tag-driven release workflow, verification and rollback steps.
+Maintainers: see [`docs/RELEASE-HARDENING-v0.3.1.md`](docs/RELEASE-HARDENING-v0.3.1.md)
+for the current distribution baseline and release gates, and
+[`docs/RELEASE-READINESS-v0.3.0.md`](docs/RELEASE-READINESS-v0.3.0.md)
+for the original public-release procedure and its historical verification.

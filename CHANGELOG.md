@@ -4,6 +4,20 @@ All notable changes to AgentFit are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project follows
 semantic versioning while pre-1.0 (`0.x` may change the additive JSON schema).
 
+## [0.3.1] — 2027-01-01
+
+### Fixed
+
+- Pin Linux GNU release builds to Ubuntu 22.04 x86_64 and ARM64 runners and
+  enforce a GLIBC 2.35 maximum before packaging.
+- Use current macOS 15 Intel and Apple Silicon runner labels in CI/release
+  workflows.
+- Correct the pinned-version Linux/macOS installer example so overrides are
+  passed to the installer process.
+- Handle null/empty Windows user PATH values and compare normalized entries
+  before adding the install directory.
+- Correct release-report links and the README terminal version example.
+
 ## [0.3.0] — 2027-01-01
 
 Public-release readiness: first-launch experience, safety hardening,
