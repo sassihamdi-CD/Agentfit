@@ -72,6 +72,27 @@ jobs:
         shell: pwsh
         run: ./scripts/test-install-path.ps1
 
+      - name: Test Windows release packaging
+        if: matrix.os == 'windows-2025'
+        shell: pwsh
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          $FixtureBinary = Join-Path $env:RUNNER_TEMP "agentfit-fixture.exe"
+
+          Set-Content `
+            -LiteralPath $FixtureBinary `
+            -Value "AgentFit packaging test fixture" `
+            -NoNewline
+
+          $DistDir = Join-Path $env:RUNNER_TEMP "agentfit-package-test"
+
+          ./scripts/package-release.ps1 `
+            -Version "0.0.0-test" `
+            -Target $env:TARGET `
+            -BinaryPath $FixtureBinary `
+            -DistDir $DistDir
+
   security:
     name: cargo audit · cargo deny
     runs-on: ubuntu-latest
