@@ -147,8 +147,8 @@ banner in the output repeats this warning.
 
 An early redaction unit test briefly contained a **prefix fragment** of a
 real provider key (masked here as `sk-apx…`). The full key was never
-committed, the fragment was replaced with a fake sample in commit `65b093a`,
-and the public `0.3.0` history is scrubbed of the fragment. Anyone who had
+committed, the fragment was replaced with a fake sample in an early security
+commit, and the public `0.3.0` history is scrubbed of the fragment. Anyone who had
 access to the pre-scrub local history should still **rotate that provider
 key** as a precaution. Current fixtures contain only obviously fake tokens.
 

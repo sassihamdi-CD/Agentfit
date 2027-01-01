@@ -1,6 +1,10 @@
 # AgentFit v0.3.0 — Release readiness report
 
-Date: 2027-01-01 · Prepared on Linux x86_64 (Rust 1.100.1) · Baseline `cc82452`
+Date: 2027-01-01 · Prepared on Linux x86_64 (Rust 1.100.1) · Baseline v0.2.1
+
+> Note: the public v0.3.0 branch history was scrubbed of an old key-prefix
+> fixture, so commit hashes in earlier reports differ from the final branch;
+> file trees and test results are unchanged.
 
 This report records what was actually run for the v0.3.0 public-release
 hardening. Commands and outputs are not estimated; items that could **not** be
@@ -128,12 +132,14 @@ announcing broad support.
    git tag -a v0.3.0 -m "AgentFit v0.3.0"
    ```
 
-4. **History scrub (one-time, before first public push):** a pre-scrub bundle
-   is kept outside the repo. If the key-prefix scrub has not already been
-   applied to the branch that will be public, run the documented
-   `git filter-branch` replacement (or publish a fresh squashed history),
-   expire reflogs and `git gc`, then re-run the gates. Do **not** push the
-   pre-scrub backup ref.
+4. **History scrub (already performed for the 0.3.0 branch):** the key-prefix
+   fixture was rewritten to the standard fake token across all commits,
+   `refs/original` and reflogs were expired, and the objects were
+   garbage-collected. A pre-scrub bundle is held **off-repository** by the
+   maintainer and must never be pushed. Before the first public push, re-run
+   `git log --all -p | grep <prefix>` to confirm zero matches. If a fresh
+   squashed public history is preferred instead, create an orphan branch from
+   the current tree and push that as `master`.
 5. Push and let CI pass:
 
    ```bash

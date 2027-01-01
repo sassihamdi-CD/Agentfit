@@ -1,6 +1,9 @@
 # AgentFit v0.3.0 — Repository audit report
 
-Date: 2027-01-01 · Baseline: `cc82452` (v0.2.1) · Audit target: v0.3.0 release
+Date: 2027-01-01 · Baseline: v0.2.1 · Audit target: v0.3.0 release
+(commit hashes in this report refer to the pre-scrub local history; the
+public v0.3.0 branch was history-scrubbed, so hashes differ while file trees
+are unchanged.)
 Auditor: release engineer / maintainer (first-party audit; an independent
 review is still welcome)
 
@@ -52,8 +55,8 @@ Evidence:
 $ git log --all -p | grep 'sk-apx…'      # prefix fragment in an early test
 crates/agentfit-core/src/redact.rs
 $ git log --oneline -S'<prefix-fragment>'
-65b093a security: replace real-looking key fragment in redact test
-7837aa0 v0.1.1: evidence-based tool-call diagnostics ...
+<early v0.1.x commit>  introduced the redaction fixture
+<security commit>      replaced it with a fake sample
 ```
 
 The **full** key was checked by its complete value and is **not** present in
