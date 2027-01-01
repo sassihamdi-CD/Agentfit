@@ -81,13 +81,10 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           $Version = $env:TAG.TrimStart('v')
-          $Target = $env:TARGET
-          $Stage = "dist/agentfit-$Version-$Target"
-          New-Item -ItemType Directory -Force -Path $Stage | Out-Null
-          Copy-Item "target/$Target/release/agentfit.exe" "$Stage/agentfit.exe"
-          Copy-Item LICENSE, README.md, CHANGELOG.md $Stage
-          if (Test-Path docs/INSTALL.md) { Copy-Item docs/INSTALL.md "$Stage/INSTALL.md" }
-          Compress-Archive -Path "$Stage/*" -DestinationPath "dist/agentfit-$Version-$Target.zip"
+
+          ./scripts/package-release.ps1 `
+            -Version $Version `
+            -Target $env:TARGET
 
       - name: Upload archive
         uses: actions/upload-artifact@v4

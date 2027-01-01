@@ -35,7 +35,7 @@ STAGE="dist/agentfit-${VERSION}-${TARGET}"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp "$BIN" "$STAGE/${BIN_NAME}"
-cp LICENSE README.md CHANGELOG.md "$STAGE/"
+cp LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md "$STAGE/"
 if [[ -f docs/INSTALL.md ]]; then
   cp docs/INSTALL.md "$STAGE/INSTALL.md"
 fi
