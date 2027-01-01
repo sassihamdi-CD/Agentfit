@@ -1,0 +1,495 @@
+{
+  "schema_version": "1.0.0",
+  "agentfit_version": "0.2.1",
+  "generated_at": "2026-12-31T16:14:25Z",
+  "command": "doctor",
+  "environment": {
+    "os": "linux",
+    "os_version": "24.04",
+    "arch": "x86_64",
+    "logical_cpu_cores": 12,
+    "physical_cpu_cores": 6,
+    "total_memory_bytes": 16080240640,
+    "available_memory_bytes": 3827544064
+  },
+  "opencode": {
+    "installed": true,
+    "binary_path": "/tmp/opencode/agentfit-demo/bin/opencode",
+    "version": "opencode v2.6.7",
+    "config_dir": "/tmp/opencode/agentfit-demo/home/.config/opencode",
+    "config_dir_exists": true,
+    "files": [
+      {
+        "path": "fixtures/opencode/legacy-mismatch.jsonc",
+        "layer": "explicit",
+        "precedence": 1,
+        "exists": true,
+        "format": "jsonc",
+        "bytes": 936,
+        "parsed": true
+      }
+    ],
+    "effective": {
+      "default_model": {
+        "raw": "ollama/demo-coder:7b-instruct",
+        "provider": "ollama",
+        "model": "demo-coder:7b-instruct",
+        "source": {
+          "file": "fixtures/opencode/legacy-mismatch.jsonc",
+          "pointer": "/model"
+        }
+      },
+      "compaction": {
+        "keep_tokens": 40000,
+        "buffer_raw": "25%",
+        "buffer_fraction": 0.25,
+        "source": {
+          "file": "fixtures/opencode/legacy-mismatch.jsonc",
+          "pointer": "/compaction"
+        }
+      },
+      "providers": [
+        {
+          "id": "ollama",
+          "generation": "legacy",
+          "runtime": "ollama_compatible",
+          "package": "@ai-sdk/openai-compatible",
+          "base_url": "http://127.0.0.1:11434/v1",
+          "base_url_resolution": "literal",
+          "base_url_source": {
+            "file": "fixtures/opencode/legacy-mismatch.jsonc",
+            "pointer": "/provider/ollama/options/baseURL"
+          },
+          "models": [
+            {
+              "key": "demo-coder:7b-instruct",
+              "name": "Demo Coder (wrong tag on purpose)",
+              "context_limit": 32768,
+              "output_limit": 4096,
+              "tools_declared": true,
+              "tools_key": "tools",
+              "source": {
+                "file": "fixtures/opencode/legacy-mismatch.jsonc",
+                "pointer": "/provider/ollama/models/demo-coder:7b-instruct"
+              },
+              "leaf_sources": {
+                "context": {
+                  "file": "fixtures/opencode/legacy-mismatch.jsonc",
+                  "pointer": "/provider/ollama/models/demo-coder:7b-instruct/limit/context"
+                },
+                "output": {
+                  "file": "fixtures/opencode/legacy-mismatch.jsonc",
+                  "pointer": "/provider/ollama/models/demo-coder:7b-instruct/limit/output"
+                }
+              },
+              "unknown_keys": [
+                "tools"
+              ]
+            },
+            {
+              "key": "demo-small:latest",
+              "name": "Demo Small",
+              "context_limit": 16384,
+              "output_limit": 2048,
+              "source": {
+                "file": "fixtures/opencode/legacy-mismatch.jsonc",
+                "pointer": "/provider/ollama/models/demo-small:latest"
+              },
+              "leaf_sources": {
+                "context": {
+                  "file": "fixtures/opencode/legacy-mismatch.jsonc",
+                  "pointer": "/provider/ollama/models/demo-small:latest/limit/context"
+                },
+                "output": {
+                  "file": "fixtures/opencode/legacy-mismatch.jsonc",
+                  "pointer": "/provider/ollama/models/demo-small:latest/limit/output"
+                }
+              },
+              "unknown_keys": []
+            }
+          ],
+          "source": {
+            "file": "fixtures/opencode/legacy-mismatch.jsonc",
+            "pointer": "/provider/ollama"
+          }
+        }
+      ]
+    },
+    "confidence": "high",
+    "limitations": [
+      "Using the explicitly supplied config file only; global/project layers were not merged."
+    ],
+    "parse_errors": []
+  },
+  "ollama": {
+    "reachable": true,
+    "tags_available": true,
+    "base_url": "http://127.0.0.1:11500",
+    "version": "0.40.26-agentfit-fixture",
+    "models": [
+      {
+        "name": "demo-coder:7b",
+        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "size_bytes": 4500000000,
+        "family": "demoarch",
+        "parameter_size": "7B",
+        "quantization": "Q4_K_M",
+        "capabilities": [
+          "completion",
+          "tools"
+        ],
+        "native_context": 32768,
+        "modelfile_num_ctx": 8192,
+        "arch": {
+          "architecture": "demoarch",
+          "block_count": 28,
+          "embedding_length": 4096
+        },
+        "context": {
+          "native_context": 32768,
+          "modelfile_num_ctx": 8192,
+          "running_context": 8192,
+          "ollama_default_num_ctx": 4096,
+          "allocation_source": "modelfile_num_ctx",
+          "explanation": "demo-coder:7b reports a native context window of 32768 tokens. Its Modelfile/parameters set num_ctx=8192. The live /api/ps allocation is 8192 tokens (source: modelfile_num_ctx).",
+          "memory": {
+            "model_size_bytes": 4500000000,
+            "size_vram_bytes": 4200000000,
+            "system_total_memory_bytes": 16080240640,
+            "system_available_memory_bytes": 3827544064,
+            "fully_cpu": false
+          },
+          "increase_assessment": "uncertain",
+          "increase_reasons": [
+            "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+          ],
+          "estimate_disclaimer": "Heuristic estimate, not a guarantee. The native context window is a hard architecture ceiling, NOT a recommended or automatically achievable setting; whether a larger num_ctx is stable depends on KV-cache quantization, GPU/CPU memory bandwidth, compute speed and model behavior. The fp16 KV figure is an upper bound, and 'probably safe' refers only to rough memory headroom.",
+          "recommended_action": "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context."
+        },
+        "details_available": true
+      },
+      {
+        "name": "demo-small:latest",
+        "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "size_bytes": 1200000000,
+        "family": "demosmall",
+        "parameter_size": "1.5B",
+        "quantization": "Q4_0",
+        "capabilities": [
+          "completion"
+        ],
+        "native_context": 8192,
+        "modelfile_num_ctx": 4096,
+        "arch": {
+          "architecture": "demosmall"
+        },
+        "context": {
+          "native_context": 8192,
+          "modelfile_num_ctx": 4096,
+          "running_context": 4096,
+          "ollama_default_num_ctx": 4096,
+          "allocation_source": "modelfile_num_ctx",
+          "explanation": "demo-small:latest reports a native context window of 8192 tokens. Its Modelfile/parameters set num_ctx=4096. The live /api/ps allocation is 4096 tokens (source: modelfile_num_ctx).",
+          "memory": {
+            "model_size_bytes": 1200000000,
+            "size_vram_bytes": 1100000000,
+            "system_total_memory_bytes": 16080240640,
+            "system_available_memory_bytes": 3827544064,
+            "fully_cpu": false
+          },
+          "increase_assessment": "uncertain",
+          "increase_reasons": [
+            "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+          ],
+          "estimate_disclaimer": "Heuristic estimate, not a guarantee. The native context window is a hard architecture ceiling, NOT a recommended or automatically achievable setting; whether a larger num_ctx is stable depends on KV-cache quantization, GPU/CPU memory bandwidth, compute speed and model behavior. The fp16 KV figure is an upper bound, and 'probably safe' refers only to rough memory headroom.",
+          "recommended_action": "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context."
+        },
+        "details_available": true
+      }
+    ],
+    "running": [
+      {
+        "name": "demo-coder:7b",
+        "size_vram_bytes": 4200000000,
+        "expires_at": "2026-12-30T23:00:00Z",
+        "allocated_context": 8192,
+        "context_source": "api_ps_context_length"
+      },
+      {
+        "name": "demo-small:latest",
+        "size_vram_bytes": 1100000000,
+        "expires_at": "2026-12-30T22:00:00Z",
+        "allocated_context": 4096,
+        "context_source": "api_ps_context_length"
+      }
+    ],
+    "errors": []
+  },
+  "findings": [
+    {
+      "id": "COMPACTION_KEEP_TOO_LARGE",
+      "severity": "high",
+      "title": "compaction.keep.tokens is >= the configured context",
+      "message": "compaction.keep.tokens is 40000, but the reference limit.context is 32768. The retained tail alone would fill the window, leaving no room for new turns or the compaction request itself.",
+      "remediation": [
+        "Reduce compaction.keep.tokens well below 32768 (the OpenCode docs example uses 15000 tokens; scale the value to your context size)."
+      ]
+    },
+    {
+      "id": "CTX_EXCEEDS_NATIVE",
+      "severity": "high",
+      "title": "Configured context exceeds the model's native window",
+      "message": "OpenCode limit.context is 16384, but /api/show reports a native context window of 8192 for 'demo-small:latest'. No runtime configuration can exceed the model architecture's trained window.",
+      "remediation": [
+        "Set limit.context to at most 8192 (or the smaller running allocation)."
+      ],
+      "evidence": {
+        "configured_model_key": "demo-small:latest",
+        "modelfile_num_ctx": 4096,
+        "native_context": 8192,
+        "opencode_context": 16384,
+        "opencode_input": null,
+        "opencode_output": 2048,
+        "running_allocated_context": 4096,
+        "running_context_source": "api_ps_context_length",
+        "sent_model_name": "demo-small:latest"
+      }
+    },
+    {
+      "id": "CTX_EXCEEDS_RUNNING",
+      "severity": "high",
+      "title": "OpenCode context exceeds the running Ollama allocation",
+      "message": "OpenCode limit.context is 16384, but the running model 'demo-small:latest' is allocated only 4096 tokens (per /api/ps). OpenCode may send more context than Ollama's num_ctx allows, causing truncation, lost early messages or request failures.",
+      "remediation": [
+        "Lower limit.context to 4096 (the observed allocation), or increase Ollama's num_ctx for this model and restart/reload it."
+      ],
+      "evidence": {
+        "configured_model_key": "demo-small:latest",
+        "modelfile_num_ctx": 4096,
+        "native_context": 8192,
+        "opencode_context": 16384,
+        "opencode_input": null,
+        "opencode_output": 2048,
+        "running_allocated_context": 4096,
+        "running_context_source": "api_ps_context_length",
+        "sent_model_name": "demo-small:latest"
+      },
+      "fixes": [
+        {
+          "rule_id": "CTX_EXCEEDS_RUNNING",
+          "file": "fixtures/opencode/legacy-mismatch.jsonc",
+          "path": [
+            "provider",
+            "ollama",
+            "models",
+            "demo-small:latest",
+            "limit",
+            "context"
+          ],
+          "field": "context",
+          "value": 4096,
+          "basis": "running_context"
+        }
+      ]
+    },
+    {
+      "id": "MODEL_NOT_INSTALLED",
+      "severity": "high",
+      "title": "Configured Ollama model is not available locally",
+      "message": "Provider 'ollama' model key 'demo-coder:7b-instruct' sends 'demo-coder:7b-instruct' to Ollama, but no installed model matches. OpenCode will report the model as unavailable or requests will 404.",
+      "remediation": [
+        "Did you mean one of: demo-coder:7b? Correct the model key/modelID, or",
+        "install it with `ollama pull demo-coder:7b-instruct` (if the tag is correct), or",
+        "fix the provider model key / modelID to exactly match `ollama list` output."
+      ],
+      "evidence": {
+        "configured_key": "demo-coder:7b-instruct",
+        "installed_models": [
+          "demo-coder:7b",
+          "demo-small:latest"
+        ],
+        "sent_name": "demo-coder:7b-instruct",
+        "suggestions": [
+          {
+            "name": "demo-coder:7b",
+            "score": 0.92
+          }
+        ]
+      },
+      "target": {
+        "file": "fixtures/opencode/legacy-mismatch.jsonc",
+        "pointer": "/provider/ollama/models/demo-coder:7b-instruct",
+        "provider": "ollama",
+        "model": "demo-coder:7b-instruct"
+      }
+    },
+    {
+      "id": "INPUT_LIMIT_MISSING",
+      "severity": "low",
+      "title": "No explicit input token limit",
+      "message": "Model 'demo-coder:7b-instruct' has no limit.input. OpenCode derives the usable input budget from context/output and compaction settings, but an explicit value avoids ambiguity across versions.",
+      "remediation": [
+        "Set limit.input to the maximum prompt tokens you want OpenCode to plan for (context minus reserved output is a conservative choice)."
+      ],
+      "evidence": {
+        "configured_model_key": "demo-coder:7b-instruct",
+        "modelfile_num_ctx": null,
+        "native_context": null,
+        "opencode_context": 32768,
+        "opencode_input": null,
+        "opencode_output": 4096,
+        "running_allocated_context": null,
+        "running_context_source": null,
+        "sent_model_name": "demo-coder:7b-instruct"
+      },
+      "fixes": [
+        {
+          "rule_id": "INPUT_LIMIT_MISSING",
+          "file": "fixtures/opencode/legacy-mismatch.jsonc",
+          "path": [
+            "provider",
+            "ollama",
+            "models",
+            "demo-coder:7b-instruct",
+            "limit",
+            "input"
+          ],
+          "field": "input",
+          "value": 28672,
+          "basis": "derived_from_limits",
+          "caveat": "Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a separate input maximum."
+        }
+      ]
+    },
+    {
+      "id": "INPUT_LIMIT_MISSING",
+      "severity": "low",
+      "title": "No explicit input token limit",
+      "message": "Model 'demo-small:latest' has no limit.input. OpenCode derives the usable input budget from context/output and compaction settings, but an explicit value avoids ambiguity across versions.",
+      "remediation": [
+        "Set limit.input to the maximum prompt tokens you want OpenCode to plan for (context minus reserved output is a conservative choice)."
+      ],
+      "evidence": {
+        "configured_model_key": "demo-small:latest",
+        "modelfile_num_ctx": 4096,
+        "native_context": 8192,
+        "opencode_context": 16384,
+        "opencode_input": null,
+        "opencode_output": 2048,
+        "running_allocated_context": 4096,
+        "running_context_source": "api_ps_context_length",
+        "sent_model_name": "demo-small:latest"
+      },
+      "fixes": [
+        {
+          "rule_id": "INPUT_LIMIT_MISSING",
+          "file": "fixtures/opencode/legacy-mismatch.jsonc",
+          "path": [
+            "provider",
+            "ollama",
+            "models",
+            "demo-small:latest",
+            "limit",
+            "input"
+          ],
+          "field": "input",
+          "value": 2048,
+          "basis": "derived_from_limits",
+          "caveat": "Derived as context - output using the effective (possibly corrected) context value; adjust if the provider documents a separate input maximum."
+        }
+      ]
+    },
+    {
+      "id": "TOOLS_KEY_UNRECOGNIZED",
+      "severity": "low",
+      "title": "Model uses the unrecognized `tools` key",
+      "message": "Model 'demo-coder:7b-instruct' sets `tools`, which is not a recognized field in current OpenCode provider model configuration. The legacy field is `tool_call`; the current schema uses `capabilities.tools`. The setting may be silently ignored.",
+      "remediation": [
+        "Replace `tools: true` with `tool_call: true` (legacy provider shape) or `capabilities: { \"tools\": true }` (current providers shape), then verify with `agentfit test`."
+      ],
+      "target": {
+        "file": "fixtures/opencode/legacy-mismatch.jsonc",
+        "pointer": "/provider/ollama/models/demo-coder:7b-instruct",
+        "provider": "ollama",
+        "model": "demo-coder:7b-instruct"
+      }
+    },
+    {
+      "id": "OLLAMA_COMPAT_TRANSPORT",
+      "severity": "info",
+      "title": "Ollama reached through an OpenAI-compatible provider",
+      "message": "Provider 'ollama' uses an OpenAI-compatible package/endpoint in front of Ollama (http://127.0.0.1:11434/v1). AgentFit's `test` command probes Ollama's native /api/chat and does NOT exercise this compatibility adapter. Ensure the baseURL includes the /v1 suffix OpenCode expects.",
+      "remediation": [
+        "If tool calls fail in OpenCode but `agentfit test <model>` passes, the issue is in the OpenAI-compatible adapter/model template, not Ollama itself."
+      ],
+      "target": {
+        "file": "fixtures/opencode/legacy-mismatch.jsonc",
+        "pointer": "/provider/ollama",
+        "provider": "ollama"
+      }
+    },
+    {
+      "id": "OLLAMA_CONTEXT_ALLOCATION",
+      "severity": "info",
+      "title": "Ollama allocates less context than the model's native window",
+      "message": "demo-coder:7b: native 32768 tokens but the live allocation is 8192 tokens. demo-coder:7b reports a native context window of 32768 tokens. Its Modelfile/parameters set num_ctx=8192. The live /api/ps allocation is 8192 tokens (source: modelfile_num_ctx).",
+      "remediation": [
+        "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context.",
+        "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+      ],
+      "evidence": {
+        "allocation_source": "modelfile_num_ctx",
+        "extra_kv_bytes_to_native_fp16": null,
+        "increase_assessment": "uncertain (GPU/VRAM or evidence gap)",
+        "increase_reasons": [
+          "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+        ],
+        "kv_bytes_per_token_fp16": null,
+        "model": "demo-coder:7b",
+        "modelfile_num_ctx": 8192,
+        "native_context": 32768,
+        "running_context": 8192,
+        "size_vram_bytes": 4200000000,
+        "system_available_memory_bytes": 3827544064
+      }
+    },
+    {
+      "id": "OLLAMA_CONTEXT_ALLOCATION",
+      "severity": "info",
+      "title": "Ollama allocates less context than the model's native window",
+      "message": "demo-small:latest: native 8192 tokens but the live allocation is 4096 tokens. demo-small:latest reports a native context window of 8192 tokens. Its Modelfile/parameters set num_ctx=4096. The live /api/ps allocation is 4096 tokens (source: modelfile_num_ctx).",
+      "remediation": [
+        "AgentFit does not change Ollama settings. To raise the allocation durably, create a custom Modelfile with `PARAMETER num_ctx <tokens>` and `ollama create`, or pass `options.num_ctx` per request; then restart/reload the model. Re-run `agentfit doctor` to confirm the new /api/ps context.",
+        "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+      ],
+      "evidence": {
+        "allocation_source": "modelfile_num_ctx",
+        "extra_kv_bytes_to_native_fp16": null,
+        "increase_assessment": "uncertain (GPU/VRAM or evidence gap)",
+        "increase_reasons": [
+          "Architecture KV parameters are incomplete; memory cost cannot be estimated."
+        ],
+        "kv_bytes_per_token_fp16": null,
+        "model": "demo-small:latest",
+        "modelfile_num_ctx": 4096,
+        "native_context": 8192,
+        "running_context": 4096,
+        "size_vram_bytes": 1100000000,
+        "system_available_memory_bytes": 3827544064
+      }
+    }
+  ],
+  "notices": [
+    "All diagnostics run locally; AgentFit sends no telemetry and uploads no data.",
+    "Ollama endpoint: http://127.0.0.1:11500 (source: explicit --ollama-url)."
+  ],
+  "summary": {
+    "critical": 0,
+    "high": 4,
+    "medium": 0,
+    "low": 3,
+    "info": 3,
+    "fixable_findings": 3,
+    "status": "problems"
+  }
+}

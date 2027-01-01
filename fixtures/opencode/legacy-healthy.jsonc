@@ -1,0 +1,28 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Synthetic AgentFit fixture: legacy shape, values aligned with the mock
+  // Ollama inventory (native 32768, running allocation 8192).
+  "model": "ollama/demo-coder:7b",
+  "compaction": {
+    "keep": { "tokens": 3000 },
+    "buffer": "15%"
+  },
+  "provider": {
+    "ollama": {
+      "options": {
+        "baseURL": "http://127.0.0.1:11434"
+      },
+      "models": {
+        "demo-coder:7b": {
+          "name": "Demo Coder",
+          "tool_call": true,
+          "limit": {
+            "context": 8192,
+            "input": 6144,
+            "output": 2048
+          }
+        }
+      }
+    }
+  }
+}

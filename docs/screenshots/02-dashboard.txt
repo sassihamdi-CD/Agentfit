@@ -1,0 +1,44 @@
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.3.0
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ▲ 4 high-priority issue(s) need attention.
+  Top: compaction.keep.tokens is >= the configured context
+Next: Enter for what happened, why it matters and the steps.
+✓ Ollama 0.40.26-agentfit-fixture · 2 model(s) · 2 loaded    ✓ OpenCode opencode v2.6.7 · 1 config file(s)
+┌───────────────────────────────┐┌───────────────────────────────┐┌───────────────────────────────┐┌───────────────────────────────┐
+│CRITICAL                       ││HIGH                           ││WARNINGS                       ││FIXABLE                        │
+│0                              ││4                              ││3                              ││3                              │
+│                               ││                               ││                               ││                               │
+└───────────────────────────────┘└───────────────────────────────┘└───────────────────────────────┘└───────────────────────────────┘
+┌ Findings (10) — Enter details · r report · f fixes ──────────────────────────────────────────────────────────────────────────────┐
+│▸ ✗ [HIGH] compaction.keep.tokens is >= the configured context                                                                    │
+│         COMPACTION_KEEP_TOO_LARGE                                                                                                │
+│  ✗ [HIGH] Configured context exceeds the model's native window                                                                   │
+│         CTX_EXCEEDS_NATIVE                                                                                                       │
+│  ✗ [HIGH] OpenCode context exceeds the running Ollama allocation                                                                 │
+│         CTX_EXCEEDS_RUNNING                                                                                                      │
+│  ✗ [HIGH] Configured Ollama model is not available locally                                                                       │
+│         MODEL_NOT_INSTALLED                                                                                                      │
+│  ℹ [LOW] No explicit input token limit                                                                                           │
+│         INPUT_LIMIT_MISSING                                                                                                      │
+│  ℹ [LOW] No explicit input token limit                                                                                           │
+│         INPUT_LIMIT_MISSING                                                                                                      │
+│  ℹ [LOW] Model uses the unrecognized `tools` key                                                                                 │
+│         TOOLS_KEY_UNRECOGNIZED                                                                                                   │
+│  • [INFO] Ollama reached through an OpenAI-compatible provider                                                                   │
+│         OLLAMA_COMPAT_TRANSPORT                                                                                                  │
+│  • [INFO] Ollama allocates less context than the model's native window                                                           │
+│         OLLAMA_CONTEXT_ALLOCATION                                                                                                │
+│  • [INFO] Ollama allocates less context than the model's native window                                                           │
+│         OLLAMA_CONTEXT_ALLOCATION                                                                                                │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ findings   Enter details   r report   f fixes   m models   t test   o opencode   Esc menu

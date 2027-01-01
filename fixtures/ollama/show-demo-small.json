@@ -1,0 +1,18 @@
+{
+  "modelfile": "FROM demo-small:latest\nPARAMETER num_ctx 4096\n",
+  "parameters": "num_ctx 4096\n",
+  "template": "{{ .Prompt }}",
+  "details": {
+    "parent_model": "",
+    "format": "gguf",
+    "family": "demosmall",
+    "families": ["demosmall"],
+    "parameter_size": "1.5B",
+    "quantization_level": "Q4_0"
+  },
+  "model_info": {
+    "general.architecture": "demosmall",
+    "demosmall.context_length": 8192
+  },
+  "capabilities": ["completion"]
+}

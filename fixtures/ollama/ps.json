@@ -1,0 +1,30 @@
+{
+  "models": [
+    {
+      "name": "demo-coder:7b",
+      "model": "demo-coder:7b",
+      "size": 4500000000,
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "demoarch",
+        "families": ["demoarch"],
+        "parameter_size": "7B",
+        "quantization_level": "Q4_K_M"
+      },
+      "expires_at": "2026-12-30T23:00:00Z",
+      "size_vram": 4200000000,
+      "context_length": 8192
+    },
+    {
+      "name": "demo-small:latest",
+      "model": "demo-small:latest",
+      "size": 1200000000,
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expires_at": "2026-12-30T22:00:00Z",
+      "size_vram": 1100000000,
+      "context_length": 4096
+    }
+  ]
+}

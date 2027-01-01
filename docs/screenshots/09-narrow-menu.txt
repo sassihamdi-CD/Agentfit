@@ -1,0 +1,16 @@
+ A G E N T F I T    ✓ LOCAL-ONLY  v0.3.0
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+──────────────────────────────────────────
+┌ Menu ──────────────────────────────────┐
+│▸ Run full diagnosis                    │
+│  Test model tool-calling               │
+│  Inspect Ollama models and runtime     │
+│  Inspect OpenCode configuration        │
+│  Review diagnostic report              │
+│  Review and apply recommended fixes    │
+│  About AgentFit                        │
+│  Exit                                  │
+└────────────────────────────────────────┘
+ Run full diagnosis
+ Environment, Ollama, OpenCode and …
+ ↑↓/jk move   Enter select   q quit

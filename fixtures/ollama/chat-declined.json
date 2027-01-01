@@ -1,0 +1,11 @@
+{
+  "model": "demo-small:latest",
+  "message": {
+    "role": "assistant",
+    "content": "I am a text model and cannot invoke functions or tools."
+  },
+  "done": true,
+  "done_reason": "stop",
+  "prompt_eval_count": 120,
+  "eval_count": 12
+}

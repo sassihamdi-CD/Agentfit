@@ -1,0 +1,26 @@
+ A G E N T F I T          ✓ LOCAL-ONLY  v0.3.0
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────
+┌  Diagnostic report  ─────────────────────────┐
+│AGENTFIT DIAGNOSTIC REPORT                    │
+│                                              │
+│AgentFit 0.2.1 · generated                    │
+│2026-12-31T16:14:25Z · schema 1.0.0           │
+│                                              │
+│                                              │
+│Overall assessment                            │
+│──────────────────                            │
+│0 critical and 4 high-priority problem(s)     │
+│need attention.                               │
+│0 critical · 4 high · 0 medium · 3 low · 3    │
+│info · 3 safe fix(es) available               │
+│Overall status: PROBLEMS                      │
+│                                              │
+│                                              │
+│System information                            │
+│──────────────────                            │
+│Operating system: linux 24.04 (x86_64)        │
+│CPU cores: 12 logical / 6 physical            │
+│Memory: 15.0 GiB total · 3.6 GiB available    │
+└──────────────────────────────────────────────┘
+ ↑↓/PgUp/PgDn scroll   e export .md   Esc back …

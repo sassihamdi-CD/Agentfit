@@ -1,0 +1,141 @@
+name: Release
+
+# Builds release artifacts from the exact tagged source. Linux GNU targets use
+# Ubuntu 22.04 native runners so both architectures link against GLIBC 2.35.
+# The ARM64 hosted runner is available to public repositories; this workflow is
+# intended to run after the repository is public.
+#
+# The release job only runs after every build matrix entry succeeds. The Linux
+# artifact step enforces the declared GLIBC baseline before packaging.
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build · ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+            archive: tar.gz
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-22.04-arm
+            archive: tar.gz
+          - target: x86_64-pc-windows-msvc
+            os: windows-2025
+            archive: zip
+          - target: aarch64-apple-darwin
+            os: macos-15
+            archive: tar.gz
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+            archive: tar.gz
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Verify Linux GLIBC baseline
+        if: contains(matrix.target, 'unknown-linux-gnu')
+        shell: bash
+        run: |
+          chmod +x scripts/check-glibc-baseline.sh
+          scripts/check-glibc-baseline.sh \
+            "target/${{ matrix.target }}/release/agentfit" 2.35
+          "target/${{ matrix.target }}/release/agentfit" --version
+
+      - name: Package (Unix)
+        if: matrix.archive == 'tar.gz'
+        env:
+          TARGET: ${{ matrix.target }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          chmod +x scripts/package-release.sh
+          VERSION="$VERSION" TARGET="$TARGET" scripts/package-release.sh
+
+      - name: Package (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        env:
+          TARGET: ${{ matrix.target }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $Version = $env:TAG.TrimStart('v')
+          $Target = $env:TARGET
+          $Stage = "dist/agentfit-$Version-$Target"
+          New-Item -ItemType Directory -Force -Path $Stage | Out-Null
+          Copy-Item "target/$Target/release/agentfit.exe" "$Stage/agentfit.exe"
+          Copy-Item LICENSE, README.md, CHANGELOG.md $Stage
+          if (Test-Path docs/INSTALL.md) { Copy-Item docs/INSTALL.md "$Stage/INSTALL.md" }
+          Compress-Archive -Path "$Stage/*" -DestinationPath "dist/agentfit-$Version-$Target.zip"
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: checksums · GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd dist
+          sha256sum *.tar.gz *.zip > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Extract release notes from CHANGELOG
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          awk -v v="$VERSION" '
+            /^## \[/ { if (found) exit; if (index($0, "[" v "]")) { found=1; next } }
+            found { print }
+          ' CHANGELOG.md > RELEASE_NOTES.md
+          test -s RELEASE_NOTES.md || echo "See CHANGELOG.md for $TAG." > RELEASE_NOTES.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: AgentFit ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS
+          fail_on_unmatched_files: true

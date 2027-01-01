@@ -1,0 +1,44 @@
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.3.0
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌  Finding detail  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│Configured Ollama model is not available locally                                                                                  │
+│                                                                                                                                  │
+│What happened                                                                                                                     │
+│Provider 'ollama' model key 'gpt-oss:20b-8k' sends 'gpt-oss:20b-8k' to Ollama, but no installed model matches. OpenCode will      │
+│report the model as unavailable or requests will 404.                                                                             │
+│                                                                                                                                  │
+│Why it matters                                                                                                                    │
+│OpenCode references a model tag that Ollama does not have, so requests will fail or the model will be unavailable.                │
+│                                                                                                                                  │
+│Recommended action                                                                                                                │
+│  1. install it with `ollama pull gpt-oss:20b-8k` (if the tag is correct), or                                                     │
+│  2. fix the provider model key / modelID to exactly match `ollama list` output.                                                  │
+│                                                                                                                                  │
+│Severity: HIGH · ID: MODEL_NOT_INSTALLED                                                                                          │
+│Location: /home/developer/.config/opencode/opencode.json /provider/ollama/models/gpt-oss:20b-8k                                       │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓/PgUp/PgDn scroll   Esc back

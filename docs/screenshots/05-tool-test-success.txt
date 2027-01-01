@@ -1,0 +1,44 @@
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.3.0
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌  Tool-call result  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│PASS — valid native tool call                                                                                                     │
+│Model: demo-coder:7b · 0 ms · done_reason: ?                                                                                      │
+│native tool_calls: true (count 1) · name match: true · valid JSON args: true · required args: true                                │
+│                                                                                                                                  │
+│What this means                                                                                                                   │
+│The model produced the expected native tool call.                                                                                 │
+│                                                                                                                                  │
+│Category: native_success                                                                                                          │
+│                                                                                                                                  │
+│Scope: direct Ollama /api/chat only. A pass does NOT guarantee OpenCode end-to-end compatibility.                                 │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ scroll   Esc back

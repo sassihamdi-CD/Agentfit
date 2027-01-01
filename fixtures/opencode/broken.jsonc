@@ -1,0 +1,16 @@
+{
+  // This fixture intentionally contains a syntax error (missing value).
+  "model": "ollama/demo-coder:7b",
+  "provider": {
+    "ollama": {
+      "models": {
+        "demo-coder:7b": {
+          "limit": {
+            "context": ,
+            "output": 2048
+          }
+        }
+      }
+    }
+  }
+}

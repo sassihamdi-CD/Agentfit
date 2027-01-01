@@ -1,0 +1,32 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Synthetic AgentFit fixture: CURRENT providers/settings/capabilities shape.
+  "model": {
+    "providerID": "ollama",
+    "model": "demo-coder:7b"
+  },
+  "compaction": {
+    "auto": true,
+    "buffer": "20%"
+  },
+  "providers": {
+    "ollama": {
+      "settings": {
+        "baseURL": "http://127.0.0.1:11434/v1"
+      },
+      "models": {
+        "demo-coder:7b": {
+          "name": "Demo Coder",
+          "capabilities": {
+            "tools": true
+          },
+          "limit": {
+            "context": 8192,
+            "input": 6000,
+            "output": 2048
+          }
+        }
+      }
+    }
+  }
+}

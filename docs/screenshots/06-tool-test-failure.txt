@@ -1,0 +1,44 @@
+ A G E N T F I T                                                                                              ✓ LOCAL-ONLY  v0.3.0
+  LOCAL AI CODING ENVIRONMENT DOCTOR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌  Tool-call result  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│FAIL — no valid native tool call                                                                                                  │
+│Model: qwen2.5-coder:3b · 0 ms · done_reason: stop                                                                                │
+│native tool_calls: false (count 0) · name match: true · valid JSON args: true · required args: true                               │
+│                                                                                                                                  │
+│Tool call found inside ordinary content                                                                                           │
+│Format: bare_json · name: agentfit_ping · args valid: true                                                                        │
+│The model placed the call in message.content; Ollama and the OpenAI-compatible adapter only expose native message.tool_calls, so  │
+│runtimes will not execute it.                                                                                                     │
+│                                                                                                                                  │
+│What this means                                                                                                                   │
+│The model understood the tool but serialized the call as ordinary content instead of the native tool_calls channel.               │
+│                                                                                                                                  │
+│Category: tool_call_in_content                                                                                                    │
+│Detail: Model serialized the call into message content (bare_json) instead of the native tool_calls field; Ollama/OpenCode only   │
+│execute native calls. The embedded call itself looks well formed, but the channel is unsupported by the runtime.                  │
+│                                                                                                                                  │
+│Scope: direct Ollama /api/chat only. A pass does NOT guarantee OpenCode end-to-end compatibility.                                 │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+│                                                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ↑↓ scroll   Esc back

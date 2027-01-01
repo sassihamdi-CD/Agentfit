@@ -1,0 +1,24 @@
+AgentFit tool-calling probe
+────────────────────────────────────────────────────────────────────────
+
+== Tool-calling probe (synthetic, harmless) ==
+Model:    qwen2.5-coder:3b
+Endpoint: http://127.0.0.1:11501/api/chat
+Result:   FAIL
+Native tool_calls: false (count: 0); name matches: true; arguments valid JSON: true; required args present: true
+Ollama done_reason: stop
+Completion tokens: 20
+Function name returned: agentfit_ping (expected agentfit_ping)
+Arguments: {"message":"agentfit-ok"}
+Content-encoded call: DETECTED in message.content (format: bare_json)
+  embedded name: agentfit_ping
+  embedded arguments: {"message":"agentfit-ok"}
+  The model placed the call in message.content; Ollama and the OpenAI-compatible adapter only expose native message.tool_calls, so runtimes will not execute it.
+Classification: tool_call_in_content
+  Model serialized the call into message content (bare_json) instead of the native tool_calls
+  field; Ollama/OpenCode only execute native calls. The embedded call itself looks well formed,
+  but the channel is unsupported by the runtime.
+Duration: 0 ms
+Scope: This probes Ollama's native /api/chat endpoint only. It does not test the OpenCode provider adapter, prompt templating inside OpenCode, or end-to-end agent tool execution.
+
+FAIL: see the details above. This is an Ollama-level probe only.

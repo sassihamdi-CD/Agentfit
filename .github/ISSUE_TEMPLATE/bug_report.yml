@@ -1,0 +1,64 @@
+name: Bug report
+description: Report an incorrect diagnosis, TUI problem, or repair issue.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Do not paste API keys or full config files** — redact secrets first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `agentfit ...`
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AgentFit version
+      placeholder: "agentfit --version (e.g. 0.3.0)"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux x86_64
+        - Linux ARM64
+        - Windows x86_64
+        - macOS Apple Silicon
+        - macOS Intel
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: ollama
+    attributes:
+      label: Ollama version / relevant models
+      placeholder: "ollama --version; e.g. qwen2.5-coder:7b"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Paste redacted text/JSON output or a screenshot. Avoid `-v` raw payloads unless fully redacted.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I removed API keys/tokens from any pasted output.
+          required: true

@@ -1,0 +1,61 @@
+# cargo-deny policy for AgentFit.
+# Run: cargo deny check
+#
+# Advisory ignores are deliberate and documented; review them whenever the
+# ratatui/crossterm dependency tree is upgraded.
+
+[graph]
+# Only audit the targets we actually ship.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+
+[advisories]
+version = 2
+# Transitive advisories with no available upgrade in the ratatui 0.29 tree.
+# AgentFit does not use the affected lru IterMut/pop paths directly; lru is an
+# internal ratatui cache. Revisit on the next ratatui upgrade.
+ignore = [
+    { id = "RUSTSEC-2024-0436", reason = "paste is an unmaintained proc-macro used transitively by ratatui 0.29; build-time only, no runtime codegen of untrusted input." },
+    { id = "RUSTSEC-2026-0002", reason = "lru 0.12.5 IterMut Stacked Borrows issue, transitive via ratatui 0.29; no fixed 0.12.x release; AgentFit does not call the affected API." },
+    { id = "RUSTSEC-2026-0253", reason = "lru 0.12.5 pop() panic-safety issue, transitive via ratatui 0.29; cache values are plain layout state, not attacker-controlled panics; upgrade blocked on ratatui." },
+    { id = "RUSTSEC-2026-0543", reason = "chrono marked unmaintained upstream; still the de-facto standard and actively used by the dependency tree. AgentFit uses it only for local timestamp formatting." },
+]
+
+[licenses]
+version = 2
+# Every dependency observed in Cargo.lock is under one of these permissive
+# licenses (verified with `cargo license`). Copyleft licenses are not allowed.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "BSL-1.0",
+]
+confidence-threshold = 0.8
+# The aws-lc-rs/aws-lc-sys compound SPDX expression resolves to the allowed
+# set above; no clarification needed, but keep the default private license
+# exceptions off.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
