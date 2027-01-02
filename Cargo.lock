@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "agentfit"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "agentfit-core",
  "clap",
@@ -17,7 +17,7 @@ dependencies = [
 
 [[package]]
 name = "agentfit-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "chrono",
  "reqwest",

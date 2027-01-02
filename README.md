@@ -273,14 +273,42 @@ It never executes the function or any system command. It tests **direct Ollama
 capability only** — not the OpenCode provider adapter or end-to-end agent
 runtime compatibility. This boundary is printed in every test report.
 
+Probe generation is configurable:
+
+```bash
+agentfit test qwen3:4b --max-tokens 1024 --think off
+```
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `--max-tokens N` | `1024` | Sets Ollama `options.num_predict`; must be a positive integer |
+| `--think off\|on\|auto` | `off` | `off` sends `"think": false`, `on` sends `"think": true`, `auto` omits the field |
+
+The probe always uses `temperature: 0` and `stream: false`, and the synthetic
+tool definition/required argument are unchanged.
+
+Results are reported as three states:
+
+- **PASS** — exactly one valid native `message.tool_calls` entry with the
+  expected name, valid JSON arguments and all required arguments.
+- **FAIL** — a definitive problem (content-encoded call, decline, empty
+  response, malformed arguments, wrong name, multiple calls, transport error).
+- **INCONCLUSIVE** — the response was cut off by the token limit
+  (`done_reason = "length"`) before a complete valid native call was produced.
+  This is **not** evidence that the model lacks tool-calling support; re-run
+  with a larger `--max-tokens` (and `--think off` for thinking-capable models).
+  The stable `error_kind` remains `"truncated"` for tooling compatibility.
+
 `--verbose` adds the redacted exact request and raw model response. Failures
 are classified by cause: transport/HTTP/timeout, malformed arguments, wrong
 function name, `model_declined` (prose answer), `empty_response`, `truncated`,
 or **`tool_call_in_content`** — the model understood the tool but serialized
 the call into `message.content` instead of the native `tool_calls` channel (a
 template-adherence problem seen on small tags such as qwen2.5-coder:3b).
-Metadata `tools` support alone is never treated as proof of reliable agentic
-tool calling. See [`docs/INVESTIGATION-v0.1.1.md`](docs/INVESTIGATION-v0.1.1.md).
+Ordinary prose, JSON embedded in `message.content`, or XML-looking tool calls
+never count as a native success. Metadata `tools` support alone is never
+treated as proof of reliable agentic tool calling. See
+[`docs/INVESTIGATION-v0.1.1.md`](docs/INVESTIGATION-v0.1.1.md).
 
 `doctor` also explains each model's context allocation: native window vs
 Modelfile `num_ctx` vs the live `/api/ps` allocation, an fp16 KV-cache memory
@@ -308,9 +336,10 @@ instructions.
 
 | Code | Meaning |
 | --- | --- |
-| `0` | No high/critical findings (doctor), probe passed (test), fix completed/dry-run OK |
+| `0` | No high/critical findings (doctor), probe **PASS** (test), fix completed/dry-run OK |
 | `1` | Fatal usage/runtime error or failed fix application |
-| `2` | Doctor found high/critical findings, or the tool probe failed |
+| `2` | Doctor found high/critical findings, or the tool probe **FAIL**ed |
+| `3` | Tool probe was **INCONCLUSIVE** (generation truncated before a complete valid call) |
 
 ---
 

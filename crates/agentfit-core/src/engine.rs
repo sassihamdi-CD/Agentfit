@@ -273,22 +273,42 @@ async fn run_doctor_inner(
     })
 }
 
-/// Run only the tool-call probe for `agentfit test <model>`.
+/// Run only the tool-call probe for `agentfit test <model>` with default
+/// probe options. Preserved for existing callers.
 pub async fn run_test_command(
     model: &str,
     ollama_url: Option<&str>,
     timeout_secs: u64,
     verbose: bool,
 ) -> Result<ToolTestReport, EngineError> {
+    run_test_command_with_options(
+        model,
+        ollama_url,
+        timeout_secs,
+        verbose,
+        crate::diagnose::toolcall::ProbeOptions::default(),
+    )
+    .await
+}
+
+/// Run the tool-call probe with explicit [`ProbeOptions`].
+pub async fn run_test_command_with_options(
+    model: &str,
+    ollama_url: Option<&str>,
+    timeout_secs: u64,
+    verbose: bool,
+    options: crate::diagnose::toolcall::ProbeOptions,
+) -> Result<ToolTestReport, EngineError> {
     let url = resolve_base_url(ollama_url).map_err(|e| EngineError::InvalidUrl(e.to_string()))?;
     let client = OllamaClient::new(&url, Duration::from_secs(5))
         .map_err(|e| EngineError::InvalidUrl(e.to_string()))?;
-    Ok(run_tool_test(
+    Ok(crate::diagnose::toolcall::run_tool_test_with_options(
         &client,
         model,
         Duration::from_secs(timeout_secs),
         Duration::from_secs(20),
         verbose,
+        options,
     )
     .await)
 }

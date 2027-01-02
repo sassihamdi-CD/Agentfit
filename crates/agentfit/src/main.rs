@@ -11,13 +11,33 @@ use clap::{Args, CommandFactory, Parser, Subcommand};
 use agentfit_core::fix::{apply_plan, build_plan};
 use agentfit_core::report::json as jreport;
 use agentfit_core::report::text as treport;
-use agentfit_core::{DoctorRequest, run_doctor, run_test_command};
+use agentfit_core::{
+    DoctorRequest, ProbeOptions, ThinkMode, run_doctor, run_test_command_with_options,
+};
 
 const EXIT_OK: u8 = 0;
 /// Findings at high/critical severity, or a failed tool probe.
 const EXIT_PROBLEMS: u8 = 2;
 /// Fatal usage/runtime error.
 const EXIT_ERROR: u8 = 1;
+/// Tool probe was inconclusive (e.g. generation truncated by token limit).
+const EXIT_INCONCLUSIVE: u8 = 3;
+
+/// Clap value parser for `--think off|on|auto`.
+fn parse_think_mode(value: &str) -> Result<ThinkMode, String> {
+    ThinkMode::parse(value)
+}
+
+/// Clap value parser for a positive `--max-tokens`.
+fn parse_max_tokens(value: &str) -> Result<u32, String> {
+    let n: u32 = value
+        .parse()
+        .map_err(|_| format!("invalid max-tokens '{value}': expected a positive integer"))?;
+    if n == 0 {
+        return Err("max-tokens must be greater than zero".to_string());
+    }
+    Ok(n)
+}
 
 #[derive(Parser)]
 #[command(
@@ -100,6 +120,25 @@ struct TestArgs {
     #[arg(long, default_value_t = 120, value_name = "SECS")]
     timeout: u64,
 
+    /// Maximum generated tokens for the probe (Ollama options.num_predict).
+    #[arg(
+        long,
+        default_value_t = agentfit_core::ollama::types::DEFAULT_PROBE_MAX_TOKENS,
+        value_parser = parse_max_tokens,
+        value_name = "N"
+    )]
+    max_tokens: u32,
+
+    /// Ollama thinking mode: off sends think=false, on sends think=true,
+    /// auto omits the field.
+    #[arg(
+        long,
+        default_value = "off",
+        value_parser = parse_think_mode,
+        value_name = "off|on|auto"
+    )]
+    think: ThinkMode,
+
     /// Print the redacted raw request and raw model response.
     #[arg(short = 'v', long)]
     verbose: bool,
@@ -178,11 +217,20 @@ async fn run_doctor_cmd(args: DoctorArgs) -> ExitCode {
 }
 
 async fn run_test_cmd(args: TestArgs) -> ExitCode {
-    let report = match run_test_command(
+    let options = match ProbeOptions::validated(args.max_tokens, args.think) {
+        Ok(options) => options,
+        Err(e) => {
+            eprintln!("agentfit: {e}");
+            return ExitCode::from(EXIT_ERROR);
+        }
+    };
+
+    let report = match run_test_command_with_options(
         &args.model,
         args.common.ollama_url.as_deref(),
         args.timeout,
         args.verbose,
+        options,
     )
     .await
     {
@@ -201,6 +249,9 @@ async fn run_test_cmd(args: TestArgs) -> ExitCode {
 
     if report.ok {
         ExitCode::from(EXIT_OK)
+    } else if report.verdict() == agentfit_core::ProbeOutcome::Inconclusive {
+        // Truncated generation: the probe could not determine capability.
+        ExitCode::from(EXIT_INCONCLUSIVE)
     } else {
         ExitCode::from(EXIT_PROBLEMS)
     }

@@ -500,13 +500,16 @@ fn render_tool_test(o: &mut String, t: &ToolTestReport) {
     o.push_str(&format!("Model:    {}\n", t.model));
     o.push_str(&format!("Endpoint: {}\n", t.endpoint));
     o.push_str(&format!(
-        "Result:   {}\n",
-        if t.ok {
-            "PASS (native tool_calls)"
-        } else {
-            "FAIL"
-        }
+        "Probe:    max_tokens={} · think={}\n",
+        t.max_tokens, t.think_mode
     ));
+    let verdict = t.verdict();
+    let result_label = match verdict {
+        crate::ollama::types::ProbeOutcome::Pass => "PASS (native tool_calls)",
+        crate::ollama::types::ProbeOutcome::Inconclusive => "INCONCLUSIVE (generation truncated)",
+        crate::ollama::types::ProbeOutcome::Fail => "FAIL",
+    };
+    o.push_str(&format!("Result:   {result_label}\n"));
     o.push_str(&format!(
         "Native tool_calls: {} (count: {}); name matches: {}; arguments valid JSON: {}; required args present: {}\n",
         t.tool_call_produced,
@@ -687,13 +690,25 @@ pub fn render_test_text(t: &ToolTestReport) -> String {
     o.push('\n');
     render_tool_test(&mut o, t);
     o.push('\n');
-    if t.ok {
-        o.push_str(
-            "PASS: the model produced the expected valid tool call via native Ollama API.\n",
-        );
-    } else {
-        o.push_str("FAIL: see the details above. This is an Ollama-level probe only.\n");
+    match t.verdict() {
+        crate::ollama::types::ProbeOutcome::Pass => {
+            o.push_str(
+                "PASS: the model produced the expected valid tool call via native Ollama API.\n",
+            );
+        }
+        crate::ollama::types::ProbeOutcome::Inconclusive => {
+            o.push_str(
+                "INCONCLUSIVE: the response was truncated before a complete valid tool call.\n\
+                 This does NOT prove the model lacks tool-calling support. Re-run with a larger\n\
+                 --max-tokens (and try --think off for thinking-capable models), e.g.:\n\
+                 \n  agentfit test <model> --max-tokens 1024 --think off\n",
+            );
+        }
+        crate::ollama::types::ProbeOutcome::Fail => {
+            o.push_str("FAIL: see the details above. This is an Ollama-level probe only.\n");
+        }
     }
+    o.push_str("Scope: direct Ollama /api/chat only; this is not an OpenCode end-to-end test.\n");
     o
 }
 

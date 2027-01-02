@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/agentfit-core", "crates/agentfit"]
 
 [workspace.package]
-version = "0.3.1"
+version = "0.3.2"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -11,7 +11,7 @@ authors = ["AgentFit contributors"]
 description = "Local agent configuration doctor for Ollama + OpenCode"
 
 [workspace.dependencies]
-agentfit-core = { path = "crates/agentfit-core", version = "0.3.1" }
+agentfit-core = { path = "crates/agentfit-core", version = "0.3.2" }
 
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4", features = ["derive", "wrap_help"] }

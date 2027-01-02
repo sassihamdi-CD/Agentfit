@@ -196,13 +196,24 @@ Evidence-based context allocation facts: `native_context`,
 
 Present when the probe runs. See the example
 [`examples/test-tool.json`](examples/test-tool.json). Key fields: `ok`,
+`outcome` (`"pass"` / `"fail"` / `"inconclusive"`),
 `tool_call_produced` (true only for exactly one valid native call),
 `native_tool_call_count` (0/1/N raw `message.tool_calls` length),
 `name_matches`, `arguments_valid_json`, `required_arguments_present`,
 `missing_arguments[]`, `timed_out`, `done_reason`, `completion_tokens`,
+`max_tokens` (effective `options.num_predict`, default 1024),
+`think_mode` (`"off"` / `"on"` / `"auto"`),
 `message_content`, `content_encoded_call` (`detected`, `format`, `name`,
 `arguments`, ...), `raw_request`/`raw_response` (verbose only, redacted),
 `duration_ms`, `scope_notice`.
+
+`outcome` is the explicit tri-state verdict. It is `inconclusive` exactly
+when the probe was cut off by the token limit without a complete valid native
+call (`error_kind = "truncated"`, `done_reason = "length"`). A complete valid
+native call still yields `pass`. Consumers reading older JSON without
+`outcome` can recompute it as: `ok ? "pass" : error_kind == "truncated" ?
+"inconclusive" : "fail"`. The standalone `agentfit test` command exits `0`
+for pass, `3` for inconclusive, and `2` for fail.
 
 The probe requires **exactly one** native call. `error_kind` values:
 transport — `connect`, `timeout`, `http_status`, `api_error`, `decode`;
@@ -210,6 +221,7 @@ native-call validation — `multiple_tool_calls` (two or more native calls,
 including valid-plus-invalid combinations), `wrong_function_name`,
 `bad_arguments`, `missing_required_arguments`; no-native-call —
 `tool_call_in_content`, `model_declined`, `empty_response`, `truncated`.
+`truncated` is preserved as the stable category for inconclusive results.
 
 ## Example: minimal consumption with `jq`
 

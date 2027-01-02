@@ -163,6 +163,35 @@ async fn tool_probe_classifies_truncation() {
     .await;
     assert_eq!(test.error_kind.as_deref(), Some("truncated"));
     assert_eq!(test.done_reason.as_deref(), Some("length"));
+    // Truncation is an explicit INCONCLUSIVE verdict, not a model FAIL.
+    assert_eq!(
+        test.outcome,
+        Some(agentfit_core::ProbeOutcome::Inconclusive)
+    );
+    assert_eq!(test.verdict(), agentfit_core::ProbeOutcome::Inconclusive);
+    // Default probe configuration is recorded in the report.
+    assert_eq!(test.max_tokens, 1024);
+    assert_eq!(test.think_mode, "off");
+    // Doctor classification uses the dedicated inconclusive rule ID.
+    let finding = agentfit_core::diagnose::system::tool_test_finding(&test);
+    assert_eq!(finding.id, "TOOLCALL_INCONCLUSIVE");
+}
+
+#[tokio::test]
+async fn definitive_failure_uses_failed_rule_id() {
+    // Content-encoded call is a definitive channel failure, not truncation.
+    let (_server, client) = setup(ChatBehavior::ContentToolCall).await;
+    let test = run_tool_test(
+        &client,
+        "qwen2.5-coder:3b",
+        Duration::from_secs(10),
+        Duration::from_secs(5),
+        false,
+    )
+    .await;
+    assert_eq!(test.error_kind.as_deref(), Some("tool_call_in_content"));
+    let finding = agentfit_core::diagnose::system::tool_test_finding(&test);
+    assert_eq!(finding.id, "TOOLCALL_FAILED");
 }
 
 #[tokio::test]

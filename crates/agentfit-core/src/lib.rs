@@ -19,8 +19,11 @@ pub mod redact;
 pub mod report;
 pub mod testing;
 
+pub use diagnose::toolcall::{ProbeOptions, ThinkMode};
 pub use engine::{
     DoctorRequest, EngineError, run_doctor, run_doctor_with_progress, run_test_command,
+    run_test_command_with_options,
 };
 pub use model::{DoctorReport, Finding, SCHEMA_VERSION, Severity};
+pub use ollama::types::ProbeOutcome;
 pub use progress::{Progress, Stage};

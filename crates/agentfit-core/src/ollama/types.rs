@@ -107,6 +107,10 @@ pub struct ChatRequest {
     pub messages: Vec<ChatMessage>,
     pub tools: Vec<ToolDefinition>,
     pub stream: bool,
+    /// Ollama thinking toggle. `Some(false/true)` serializes as a JSON bool;
+    /// `None` omits the field entirely (auto / server default).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub think: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub options: Option<ChatOptions>,
 }
@@ -123,6 +127,61 @@ pub struct ChatOptions {
     pub temperature: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub num_predict: Option<i64>,
+}
+
+/// Default generation token budget for the tool-call probe.
+///
+/// Empirically 256 tokens can truncate thinking-capable models before they
+/// emit the native call; 1024 gives the response room while staying cheap.
+pub const DEFAULT_PROBE_MAX_TOKENS: u32 = 1024;
+
+fn default_probe_max_tokens() -> u32 {
+    DEFAULT_PROBE_MAX_TOKENS
+}
+
+fn default_think_mode() -> String {
+    "off".to_string()
+}
+
+/// Three-state probe verdict.
+///
+/// Truncation (`done_reason = "length"` without a complete valid native call)
+/// is [`ProbeOutcome::Inconclusive`], not evidence that the model lacks
+/// tool-calling support.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ProbeOutcome {
+    Pass,
+    /// Default for reports that predate the explicit `outcome` field; the
+    /// authoritative classification is recomputed from `ok`/`error_kind`.
+    #[default]
+    Fail,
+    Inconclusive,
+}
+
+impl ProbeOutcome {
+    /// Canonical classification from the authoritative report fields.
+    ///
+    /// `ok` means a complete valid native call; `truncated` is the stable
+    /// error category preserved for compatibility.
+    pub fn derive(ok: bool, error_kind: Option<&str>) -> Self {
+        if ok {
+            ProbeOutcome::Pass
+        } else if error_kind == Some("truncated") {
+            ProbeOutcome::Inconclusive
+        } else {
+            ProbeOutcome::Fail
+        }
+    }
+
+    /// Upper-case label used by text/CLI/TUI output.
+    pub fn label(self) -> &'static str {
+        match self {
+            ProbeOutcome::Pass => "PASS",
+            ProbeOutcome::Fail => "FAIL",
+            ProbeOutcome::Inconclusive => "INCONCLUSIVE",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -374,6 +433,13 @@ pub struct ToolTestReport {
     /// True only when the expected tool was called through the native channel
     /// with valid arguments.
     pub ok: bool,
+    /// Explicit tri-state verdict (`pass` / `fail` / `inconclusive`) populated
+    /// by current runtime probes. `None` when deserializing a legacy report
+    /// that predates this field; consumers should use
+    /// [`ToolTestReport::verdict`], which stays authoritative from
+    /// `ok`/`error_kind`.
+    #[serde(default)]
+    pub outcome: Option<ProbeOutcome>,
     pub reachable: bool,
     /// True when exactly one valid NATIVE message.tool_calls entry was produced.
     pub tool_call_produced: bool,
@@ -400,6 +466,13 @@ pub struct ToolTestReport {
     pub error_kind: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_message: Option<String>,
+    /// Effective `options.num_predict` used for this probe.
+    #[serde(default = "default_probe_max_tokens")]
+    pub max_tokens: u32,
+    /// Effective thinking mode: `"off"`, `"on"` or `"auto"` (field omitted
+    /// from the request for `auto`).
+    #[serde(default = "default_think_mode")]
+    pub think_mode: String,
     pub duration_ms: u64,
     /// Capabilities from `/api/show`, fetched as supporting evidence.
     pub capabilities_from_show: Vec<String>,
@@ -424,4 +497,15 @@ pub struct ToolTestReport {
     /// Explicit scope boundary: this tests Ollama's native `/api/chat`, not
     /// OpenCode's runtime/provider adapter.
     pub scope_notice: String,
+}
+
+impl ToolTestReport {
+    /// Canonical PASS / FAIL / INCONCLUSIVE classification.
+    ///
+    /// Derived from the authoritative `ok` and `error_kind` fields so reports
+    /// deserialized from older JSON (without the explicit `outcome` field)
+    /// still classify correctly.
+    pub fn verdict(&self) -> ProbeOutcome {
+        ProbeOutcome::derive(self.ok, self.error_kind.as_deref())
+    }
 }

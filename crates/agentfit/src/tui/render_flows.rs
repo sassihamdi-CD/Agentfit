@@ -286,10 +286,16 @@ pub fn render_test_result(f: &mut Frame, area: Rect, app: &App) {
             app.theme.muted_style(),
         )));
     } else if let Some(t) = &app.test {
-        let (headline, color) = if t.ok {
-            ("PASS — valid native tool call", app.theme.ok)
-        } else {
-            ("FAIL — no valid native tool call", app.theme.error)
+        let verdict = t.verdict();
+        let (headline, color) = match verdict {
+            agentfit_core::ProbeOutcome::Pass => ("PASS — valid native tool call", app.theme.ok),
+            agentfit_core::ProbeOutcome::Inconclusive => (
+                "INCONCLUSIVE — generation truncated; capability not proven or disproven",
+                app.theme.warn,
+            ),
+            agentfit_core::ProbeOutcome::Fail => {
+                ("FAIL — no valid native tool call", app.theme.error)
+            }
         };
         lines.push(Line::from(Span::styled(headline, app.theme.bold(color))));
         lines.push(Line::from(format!(
@@ -297,6 +303,13 @@ pub fn render_test_result(f: &mut Frame, area: Rect, app: &App) {
             t.model,
             t.duration_ms,
             t.done_reason.as_deref().unwrap_or("?")
+        )));
+        lines.push(Line::from(Span::styled(
+            format!(
+                "Probe config: max_tokens={} · think={}",
+                t.max_tokens, t.think_mode
+            ),
+            app.theme.muted_style(),
         )));
         lines.push(Line::from(format!(
             "native tool_calls: {} (count {}) · name match: {} · valid JSON args: {} · required args: {}",
@@ -338,7 +351,9 @@ pub fn render_test_result(f: &mut Frame, area: Rect, app: &App) {
             }
             "model_declined" => "The model declined the tool and answered with prose.",
             "empty_response" => "The model returned an empty message with no tool call.",
-            "truncated" => "Generation stopped at the token limit before the call was emitted.",
+            "truncated" => {
+                "Generation stopped at the token limit before a complete valid call was produced."
+            }
             "multiple_tool_calls" => {
                 "The model returned multiple native calls; the probe requires exactly one."
             }
@@ -373,6 +388,13 @@ pub fn render_test_result(f: &mut Frame, area: Rect, app: &App) {
         if infrastructure {
             lines.push(Line::from(Span::styled(
                 "This is a connectivity/server issue, not evidence of model incompatibility.",
+                app.theme.bold(app.theme.warn),
+            )));
+        }
+        if verdict == agentfit_core::ProbeOutcome::Inconclusive {
+            lines.push(Line::from(Span::styled(
+                "Truncation is INCONCLUSIVE: it does not prove the model cannot call tools. \
+                 Re-run the CLI with a larger --max-tokens (e.g. 1024) and --think off.",
                 app.theme.bold(app.theme.warn),
             )));
         }

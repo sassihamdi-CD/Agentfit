@@ -17,8 +17,8 @@ use serde_json::{Value, json};
 
 use crate::ollama::client::{OllamaClient, OllamaError};
 use crate::ollama::types::{
-    ChatMessage, ChatOptions, ChatRequest, ChatResponse, ContentEncodedCall, ToolCall,
-    ToolDefinition, ToolFunction, ToolTestReport,
+    ChatMessage, ChatOptions, ChatRequest, ChatResponse, ContentEncodedCall,
+    DEFAULT_PROBE_MAX_TOKENS, ProbeOutcome, ToolCall, ToolDefinition, ToolFunction, ToolTestReport,
 };
 use crate::redact::redact_secrets;
 
@@ -26,6 +26,80 @@ use crate::redact::redact_secrets;
 pub const PROBE_TOOL_NAME: &str = "agentfit_ping";
 /// Argument the probe requires.
 pub const PROBE_REQUIRED_ARG: &str = "message";
+
+/// Ollama thinking mode for the probe request.
+///
+/// Maps to the top-level `think` field of `/api/chat`:
+/// - [`ThinkMode::Off`]  → `"think": false` (AgentFit default)
+/// - [`ThinkMode::On`]   → `"think": true`
+/// - [`ThinkMode::Auto`] → field omitted, letting Ollama/model defaults apply
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ThinkMode {
+    #[default]
+    Off,
+    On,
+    Auto,
+}
+
+impl ThinkMode {
+    /// Parse the CLI value (`off` / `on` / `auto`, case-insensitive).
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "off" | "false" | "0" => Ok(ThinkMode::Off),
+            "on" | "true" | "1" => Ok(ThinkMode::On),
+            "auto" | "default" => Ok(ThinkMode::Auto),
+            other => Err(format!(
+                "invalid think mode '{other}': expected off, on or auto"
+            )),
+        }
+    }
+
+    /// Stable lowercase label used in reports and CLI help.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ThinkMode::Off => "off",
+            ThinkMode::On => "on",
+            ThinkMode::Auto => "auto",
+        }
+    }
+
+    /// JSON value for the `think` field; `None` means omit it.
+    fn request_value(self) -> Option<bool> {
+        match self {
+            ThinkMode::Off => Some(false),
+            ThinkMode::On => Some(true),
+            ThinkMode::Auto => None,
+        }
+    }
+}
+
+/// User-configurable probe settings with safe defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProbeOptions {
+    /// `options.num_predict` generation cap (must be positive).
+    pub max_tokens: u32,
+    /// Thinking toggle mode.
+    pub think: ThinkMode,
+}
+
+impl Default for ProbeOptions {
+    fn default() -> Self {
+        Self {
+            max_tokens: DEFAULT_PROBE_MAX_TOKENS,
+            think: ThinkMode::Off,
+        }
+    }
+}
+
+impl ProbeOptions {
+    /// Validate user-supplied options.
+    pub fn validated(max_tokens: u32, think: ThinkMode) -> Result<Self, String> {
+        if max_tokens == 0 {
+            return Err("max-tokens must be a positive integer (>= 1)".to_string());
+        }
+        Ok(Self { max_tokens, think })
+    }
+}
 
 /// Explicit scope boundary attached to every tool test report.
 pub const SCOPE_NOTICE: &str = "This probes Ollama's native /api/chat endpoint only. It does not test the OpenCode provider adapter, prompt templating inside OpenCode, or end-to-end agent tool execution.";
@@ -35,8 +109,20 @@ const RAW_CAP_CHARS: usize = 20_000;
 /// Cap the content excerpt stored in the structured report.
 const CONTENT_EXCERPT_CHARS: usize = 1_200;
 
-/// Build the fixed, harmless probe request.
+/// Build the fixed, harmless probe request with default [`ProbeOptions`].
+///
+/// Preserved for existing callers; new code should use
+/// [`build_probe_request_with_options`].
 pub fn build_probe_request(model: &str) -> ChatRequest {
+    build_probe_request_with_options(model, ProbeOptions::default())
+}
+
+/// Build the probe request with explicit generation/thinking options.
+///
+/// The synthetic tool definition, required argument, `temperature = 0` and
+/// `stream = false` are fixed by the diagnostic contract and are not
+/// user-configurable.
+pub fn build_probe_request_with_options(model: &str, options: ProbeOptions) -> ChatRequest {
     ChatRequest {
         model: model.to_string(),
         messages: vec![ChatMessage {
@@ -71,9 +157,10 @@ pub fn build_probe_request(model: &str) -> ChatRequest {
             },
         }],
         stream: false,
+        think: options.think.request_value(),
         options: Some(ChatOptions {
             temperature: Some(0.0),
-            num_predict: Some(256),
+            num_predict: Some(options.max_tokens as i64),
         }),
     }
 }
@@ -238,8 +325,18 @@ pub fn validate_response(response: &ChatResponse, required: &[&str]) -> ToolCall
     let required_present = missing.is_empty();
 
     let ok = name_matches && arguments_valid_json && required_present;
+
+    // A response cut off at the token limit that does NOT contain a complete
+    // valid native call is INCONCLUSIVE: the model may be capable but ran out
+    // of generation budget. This must not be reported as a definitive
+    // wrong-name / bad-arguments / missing-argument failure. A complete valid
+    // call above still yields `ok == true` and passes.
+    let truncated = !ok && done_reason.as_deref() == Some("length");
+
     let error_kind = if ok {
         None
+    } else if truncated {
+        Some("truncated".to_string())
     } else if !arguments_valid_json {
         Some("bad_arguments".to_string())
     } else if !name_matches {
@@ -250,6 +347,13 @@ pub fn validate_response(response: &ChatResponse, required: &[&str]) -> ToolCall
 
     let detail = if ok {
         None
+    } else if truncated {
+        Some(
+            "Generation stopped at the token limit (done_reason=length) before a complete \
+             valid native tool call was produced. This is inconclusive, not proof the model \
+             lacks tool-calling support; re-run with a larger --max-tokens budget."
+                .to_string(),
+        )
     } else if let Some(err) = argument_error {
         Some(err)
     } else if !name_matches {
@@ -323,7 +427,12 @@ fn classify_no_native_call(
     if done_reason == Some("length") {
         return (
             "truncated",
-            Some("Generation stopped at the token limit before emitting a tool call.".into()),
+            Some(
+                "Generation stopped at the token limit before a complete tool call was emitted. \
+                 This is inconclusive, not proof the model lacks tool-calling support; \
+                 re-run with a larger --max-tokens budget."
+                    .into(),
+            ),
         );
     }
 
@@ -503,11 +612,13 @@ fn skeleton(
     endpoint: &str,
     duration_ms: u64,
     capabilities: Vec<String>,
+    options: ProbeOptions,
 ) -> ToolTestReport {
     ToolTestReport {
         model: model.to_string(),
         endpoint: endpoint.to_string(),
         ok: false,
+        outcome: Some(ProbeOutcome::Fail),
         reachable: true,
         tool_call_produced: false,
         native_tool_call_count: 0,
@@ -523,6 +634,8 @@ fn skeleton(
         timed_out: false,
         error_kind: None,
         error_message: None,
+        max_tokens: options.max_tokens,
+        think_mode: options.think.as_str().to_string(),
         duration_ms,
         capabilities_from_show: capabilities,
         done_reason: None,
@@ -535,16 +648,39 @@ fn skeleton(
     }
 }
 
-/// Run the full probe against a live client and build the report.
+/// Run the full probe with default [`ProbeOptions`].
 ///
-/// When `verbose` is true the (redacted) exact request and raw response bodies
-/// are embedded in the report for offline investigation.
+/// Preserved for existing callers (doctor, TUI worker, integration tests).
 pub async fn run_tool_test(
     client: &OllamaClient,
     model: &str,
     timeout: Duration,
     show_timeout: Duration,
     verbose: bool,
+) -> ToolTestReport {
+    run_tool_test_with_options(
+        client,
+        model,
+        timeout,
+        show_timeout,
+        verbose,
+        ProbeOptions::default(),
+    )
+    .await
+}
+
+/// Run the full probe against a live client with explicit options.
+///
+/// When `verbose` is true the (redacted) exact request and raw response bodies
+/// are embedded in the report for offline investigation.
+#[allow(clippy::too_many_arguments)]
+pub async fn run_tool_test_with_options(
+    client: &OllamaClient,
+    model: &str,
+    timeout: Duration,
+    show_timeout: Duration,
+    verbose: bool,
+    options: ProbeOptions,
 ) -> ToolTestReport {
     let endpoint = format!("{}/api/chat", client.base_url());
     let required = vec![PROBE_REQUIRED_ARG];
@@ -555,7 +691,7 @@ pub async fn run_tool_test(
         Err(_) => Vec::new(),
     };
 
-    let request = build_probe_request(model);
+    let request = build_probe_request_with_options(model, options);
     let raw_request = if verbose {
         Some(redact_secrets(
             &serde_json::to_string_pretty(&request).unwrap_or_default(),
@@ -578,8 +714,9 @@ pub async fn run_tool_test(
 
             // Ollama can return 200 with an `error` field in some versions.
             if let Some(api_error) = response.error.as_ref().filter(|e| !e.is_empty()) {
-                let mut report = skeleton(model, &endpoint, duration_ms, capabilities);
+                let mut report = skeleton(model, &endpoint, duration_ms, capabilities, options);
                 report.error_kind = Some("api_error".to_string());
+                report.outcome = Some(ProbeOutcome::Fail);
                 report.error_message = Some(api_error.clone());
                 report.raw_request = raw_request;
                 report.raw_response = raw_response;
@@ -610,10 +747,13 @@ pub async fn run_tool_test(
                         .to_string(),
                 });
 
+            let outcome = ProbeOutcome::derive(validation.ok, validation.error_kind.as_deref());
+
             ToolTestReport {
                 model: model.to_string(),
                 endpoint,
                 ok: validation.ok,
+                outcome: Some(outcome),
                 reachable: true,
                 tool_call_produced: validation.produced,
                 native_tool_call_count: validation.native_count,
@@ -629,6 +769,8 @@ pub async fn run_tool_test(
                 timed_out: false,
                 error_kind: validation.error_kind,
                 error_message: validation.detail,
+                max_tokens: options.max_tokens,
+                think_mode: options.think.as_str().to_string(),
                 duration_ms,
                 capabilities_from_show: capabilities,
                 done_reason: validation.done_reason,
@@ -644,10 +786,12 @@ pub async fn run_tool_test(
             let timed_out = matches!(&error, OllamaError::Http(e) if e.is_timeout())
                 || error.kind() == "timeout";
             let reachable = error.kind() != "connect" && error.kind() != "timeout";
-            let mut report = skeleton(model, &endpoint, duration_ms, capabilities);
+            let mut report = skeleton(model, &endpoint, duration_ms, capabilities, options);
             report.reachable = reachable;
             report.timed_out = timed_out;
-            report.error_kind = Some(error.kind().to_string());
+            let kind = error.kind().to_string();
+            report.outcome = Some(ProbeOutcome::derive(false, Some(&kind)));
+            report.error_kind = Some(kind);
             report.error_message = Some(error.to_string());
             report.raw_request = raw_request;
             report
@@ -901,5 +1045,231 @@ mod tests {
         let v = validate_response(&resp, &[PROBE_REQUIRED_ARG]);
         assert!(v.ok);
         assert_eq!(v.native_count, 1);
+    }
+
+    // --- Configurable probe options ---------------------------------------
+
+    #[test]
+    fn default_options_are_1024_tokens_and_think_off() {
+        let options = ProbeOptions::default();
+        assert_eq!(options.max_tokens, 1024);
+        assert_eq!(options.think, ThinkMode::Off);
+
+        // The preserved builder uses the same safe defaults.
+        let req = build_probe_request("m");
+        assert!(!req.stream);
+        assert_eq!(req.think, Some(false));
+        assert_eq!(req.options.as_ref().unwrap().num_predict, Some(1024));
+        assert_eq!(req.options.as_ref().unwrap().temperature, Some(0.0));
+    }
+
+    #[test]
+    fn think_modes_and_max_tokens_serialize_correctly() {
+        let off = build_probe_request_with_options(
+            "m",
+            ProbeOptions {
+                max_tokens: 1024,
+                think: ThinkMode::Off,
+            },
+        );
+        let v = serde_json::to_value(&off).unwrap();
+        assert_eq!(v["think"], json!(false));
+        assert_eq!(v["options"]["num_predict"], json!(1024));
+
+        let on = build_probe_request_with_options(
+            "m",
+            ProbeOptions {
+                max_tokens: 512,
+                think: ThinkMode::On,
+            },
+        );
+        let v = serde_json::to_value(&on).unwrap();
+        assert_eq!(v["think"], json!(true));
+        assert_eq!(v["options"]["num_predict"], json!(512));
+
+        let auto = build_probe_request_with_options(
+            "m",
+            ProbeOptions {
+                max_tokens: 1024,
+                think: ThinkMode::Auto,
+            },
+        );
+        let v = serde_json::to_value(&auto).unwrap();
+        assert!(v.get("think").is_none(), "auto must omit think, got {v}");
+    }
+
+    #[test]
+    fn think_mode_parses_cli_values_and_options_validate() {
+        assert_eq!(ThinkMode::parse("off").unwrap(), ThinkMode::Off);
+        assert_eq!(ThinkMode::parse("ON").unwrap(), ThinkMode::On);
+        assert_eq!(ThinkMode::parse("Auto").unwrap(), ThinkMode::Auto);
+        assert!(ThinkMode::parse("maybe").is_err());
+        assert!(ProbeOptions::validated(0, ThinkMode::Off).is_err());
+        assert!(ProbeOptions::validated(1, ThinkMode::Off).is_ok());
+    }
+
+    // --- Truncation / inconclusive semantics ------------------------------
+
+    #[test]
+    fn prose_accompanying_a_valid_native_call_still_passes() {
+        let mut resp = response_with(vec![native_call(
+            PROBE_TOOL_NAME,
+            json!({"message": "agentfit-ok"}),
+        )]);
+        resp.message.as_mut().unwrap().content =
+            Some("Sure — I will call the tool now.".to_string());
+        let v = validate_response(&resp, &[PROBE_REQUIRED_ARG]);
+        assert!(
+            v.ok,
+            "prose alongside a valid native call must not invalidate it: {:?}",
+            v.error_kind
+        );
+        assert_eq!(v.error_kind, None);
+    }
+
+    #[test]
+    fn length_with_incomplete_native_call_is_truncated() {
+        // One native entry, but its arguments miss the required field and the
+        // generation was cut off: inconclusive, not a definitive arg failure.
+        let mut resp = response_with(vec![native_call(
+            PROBE_TOOL_NAME,
+            json!({"unexpected": "x"}),
+        )]);
+        resp.done_reason = Some("length".to_string());
+        let v = validate_response(&resp, &[PROBE_REQUIRED_ARG]);
+        assert!(!v.ok);
+        assert_eq!(v.error_kind.as_deref(), Some("truncated"));
+        assert!(
+            v.detail.as_deref().unwrap_or("").contains("INCONCLUSIVE")
+                || v.detail.as_deref().unwrap_or("").contains("inconclusive")
+        );
+    }
+
+    #[test]
+    fn length_with_complete_valid_native_call_still_passes() {
+        let mut resp = response_with(vec![native_call(
+            PROBE_TOOL_NAME,
+            json!({"message": "agentfit-ok"}),
+        )]);
+        resp.done_reason = Some("length".to_string());
+        let v = validate_response(&resp, &[PROBE_REQUIRED_ARG]);
+        assert!(v.ok, "a complete valid call must pass even at length");
+        assert_eq!(v.error_kind, None);
+    }
+
+    #[test]
+    fn verdict_maps_truncated_to_inconclusive() {
+        assert_eq!(
+            ProbeOutcome::derive(false, Some("truncated")),
+            ProbeOutcome::Inconclusive
+        );
+        assert_eq!(ProbeOutcome::derive(true, None), ProbeOutcome::Pass);
+        assert_eq!(
+            ProbeOutcome::derive(false, Some("tool_call_in_content")),
+            ProbeOutcome::Fail
+        );
+        assert_eq!(
+            ProbeOutcome::derive(false, Some("connect")),
+            ProbeOutcome::Fail
+        );
+    }
+
+    // --- Reporting ---------------------------------------------------------
+
+    fn truncated_report() -> ToolTestReport {
+        let mut r = skeleton(
+            "demo-coder:7b",
+            "http://127.0.0.1:11434/api/chat",
+            42,
+            vec!["tools".to_string()],
+            ProbeOptions::default(),
+        );
+        r.ok = false;
+        r.error_kind = Some("truncated".to_string());
+        r.error_message = Some("cut off".to_string());
+        r.done_reason = Some("length".to_string());
+        r.outcome = Some(ProbeOutcome::Inconclusive);
+        r
+    }
+
+    #[test]
+    fn text_report_shows_inconclusive_and_config() {
+        let text = crate::report::text::render_test_text(&truncated_report());
+        assert!(text.contains("INCONCLUSIVE"));
+        assert!(text.contains("max_tokens=1024"));
+        assert!(text.contains("think=off"));
+        assert!(text.contains("--max-tokens"));
+        assert!(
+            text.contains("does NOT prove"),
+            "must not label truncation as model incompatibility"
+        );
+        assert!(text.contains("not an OpenCode end-to-end test"));
+    }
+
+    #[test]
+    fn json_report_contains_outcome_and_config() {
+        let value = serde_json::to_value(truncated_report()).unwrap();
+        assert_eq!(value["outcome"], json!("inconclusive"));
+        assert_eq!(value["error_kind"], json!("truncated"));
+        assert_eq!(value["max_tokens"], json!(1024));
+        assert_eq!(value["think_mode"], json!("off"));
+    }
+
+    #[test]
+    fn text_report_pass_and_fail_footer() {
+        let mut pass = truncated_report();
+        pass.ok = true;
+        pass.outcome = Some(ProbeOutcome::Pass);
+        pass.error_kind = None;
+        assert!(crate::report::text::render_test_text(&pass).contains("PASS:"));
+
+        let mut fail = truncated_report();
+        fail.outcome = Some(ProbeOutcome::Fail);
+        fail.error_kind = Some("model_declined".to_string());
+        assert!(crate::report::text::render_test_text(&fail).contains("FAIL:"));
+    }
+
+    #[test]
+    fn legacy_report_without_outcome_or_config_defaults_and_verdict_pass() {
+        // A successful v0.3.1-era report: no `outcome`, `max_tokens` or
+        // `think_mode` fields. Deserialization must succeed, leave the explicit
+        // outcome absent, and still classify as PASS via ok/error_kind.
+        let legacy = r#"{
+            "model": "qwen3:4b",
+            "endpoint": "http://127.0.0.1:11434/api/chat",
+            "ok": true,
+            "reachable": true,
+            "tool_call_produced": true,
+            "native_tool_call_count": 1,
+            "function_name_expected": "agentfit_ping",
+            "function_name_actual": "agentfit_ping",
+            "name_matches": true,
+            "arguments_present": true,
+            "arguments_valid_json": true,
+            "arguments": {"message": "agentfit-ok"},
+            "required_arguments": ["message"],
+            "missing_arguments": [],
+            "required_arguments_present": true,
+            "timed_out": false,
+            "error_kind": null,
+            "error_message": null,
+            "duration_ms": 1234,
+            "capabilities_from_show": ["completion", "tools"],
+            "done_reason": "stop",
+            "completion_tokens": 42,
+            "message_content": null,
+            "content_encoded_call": null,
+            "raw_request": null,
+            "raw_response": null,
+            "scope_notice": "direct Ollama /api/chat only"
+        }"#;
+
+        let report: ToolTestReport =
+            serde_json::from_str(legacy).expect("legacy report deserializes");
+        assert!(report.outcome.is_none(), "legacy JSON has no outcome field");
+        assert_eq!(report.max_tokens, DEFAULT_PROBE_MAX_TOKENS);
+        assert_eq!(report.think_mode, "off");
+        assert_eq!(report.verdict(), ProbeOutcome::Pass);
+        assert!(report.ok);
     }
 }
