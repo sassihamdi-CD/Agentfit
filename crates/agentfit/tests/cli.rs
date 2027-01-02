@@ -160,6 +160,86 @@ async fn test_command_passes_and_fails() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn test_command_accepts_probe_options_and_rejects_bad_values() {
+    // Help documents the new flags and defaults.
+    let help = base_command().args(["test", "--help"]).output().unwrap();
+    assert!(help.status.success());
+    let help_text = String::from_utf8_lossy(&help.stdout);
+    assert!(help_text.contains("--max-tokens"));
+    assert!(help_text.contains("--think"));
+    assert!(help_text.contains("1024"));
+
+    // Zero / non-numeric token budgets are rejected by the CLI parser.
+    for bad in ["0", "-5", "abc"] {
+        let out = base_command()
+            .args(["test", "m", "--max-tokens", bad])
+            .output()
+            .unwrap();
+        assert!(!out.status.success(), "max-tokens={bad} must be rejected");
+    }
+
+    // Invalid think mode is rejected.
+    let out = base_command()
+        .args(["test", "m", "--think", "maybe"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+
+    // Valid options flow through to the JSON report configuration.
+    let server = MockOllamaServer::start(fixtures().join("ollama"), ChatBehavior::ToolCall).await;
+    let output = base_command()
+        .args([
+            "test",
+            "demo-coder:7b",
+            "--ollama-url",
+            &server.url(),
+            "--json",
+            "--timeout",
+            "30",
+            "--max-tokens",
+            "512",
+            "--think",
+            "on",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["ok"], true);
+    assert_eq!(json["max_tokens"], 512);
+    assert_eq!(json["think_mode"], "on");
+    assert_eq!(json["outcome"], "pass");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn test_command_truncation_uses_inconclusive_exit_code_three() {
+    let server = MockOllamaServer::start(fixtures().join("ollama"), ChatBehavior::Length).await;
+    let output = base_command()
+        .args([
+            "test",
+            "demo-coder:7b",
+            "--ollama-url",
+            &server.url(),
+            "--timeout",
+            "30",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(3),
+        "truncated probes must use the distinct inconclusive exit code"
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("INCONCLUSIVE"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fix_dry_run_does_not_write_then_apply_creates_backup() {
     let server = MockOllamaServer::start(fixtures().join("ollama"), ChatBehavior::ToolCall).await;
     let (_dir, config) = copy_fixture("legacy-mismatch.jsonc");

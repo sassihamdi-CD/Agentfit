@@ -371,18 +371,37 @@ pub fn tool_test_finding(test: &ToolTestReport) -> Finding {
         Some("connect") | Some("timeout") => Severity::High,
         _ => Severity::Medium,
     };
-    let mut f = Finding::new(
-        "TOOLCALL_FAILED",
-        severity,
-        "Synthetic tool-calling test did not pass",
-        format!(
-            "Model '{}' failed the harmless tool probe (kind: {}). {}",
-            test.model,
-            test.error_kind.as_deref().unwrap_or("unknown"),
-            test.scope_notice
-        ),
-    )
-    .with_evidence(serde_json::to_value(test).unwrap_or_default());
+    let truncated = test.error_kind.as_deref() == Some("truncated");
+    let (title, message) = if truncated {
+        (
+            "Tool-call probe was inconclusive (generation truncated)",
+            format!(
+                "Model '{}' was cut off by the token limit before a complete valid native tool \
+                 call (done_reason=length). This is not proof the model lacks tool-calling \
+                 support. {}",
+                test.model, test.scope_notice
+            ),
+        )
+    } else {
+        (
+            "Synthetic tool-calling test did not pass",
+            format!(
+                "Model '{}' failed the harmless tool probe (kind: {}). {}",
+                test.model,
+                test.error_kind.as_deref().unwrap_or("unknown"),
+                test.scope_notice
+            ),
+        )
+    };
+    // Truncation is an inconclusive probe, not a definitive model failure, so
+    // it gets its own stable rule ID for consumers/reporting.
+    let rule_id = if truncated {
+        "TOOLCALL_INCONCLUSIVE"
+    } else {
+        "TOOLCALL_FAILED"
+    };
+    let mut f = Finding::new(rule_id, severity, title, message)
+        .with_evidence(serde_json::to_value(test).unwrap_or_default());
 
     if test.timed_out {
         f = f.remediation_step(
@@ -412,6 +431,15 @@ pub fn tool_test_finding(test: &ToolTestReport) -> Finding {
             "The model returned more than one native tool call, but the probe requires exactly \
              one. This is a model/protocol behavior issue rather than an AgentFit parsing error; \
              try a tool-tuned tag and inspect the raw response with --verbose.",
+        );
+    } else if truncated {
+        f = f.remediation_step(
+            "Re-run `agentfit test <model> --max-tokens 1024 --think off` (or a larger budget) \
+             so the response is not cut off; a complete native call then proves capability.",
+        );
+        f = f.remediation_step(
+            "Do not treat truncation as a model/tool-template failure: the stable category is \
+             `truncated` and the probe outcome is `inconclusive`.",
         );
     } else if !test.tool_call_produced {
         f = f.remediation_step(

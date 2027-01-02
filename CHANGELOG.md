@@ -4,6 +4,47 @@ All notable changes to AgentFit are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project follows
 semantic versioning while pre-1.0 (`0.x` may change the additive JSON schema).
 
+## [0.3.2] — 2027-01-02
+
+### Added
+
+- Configurable `agentfit test` probe generation:
+  - `--max-tokens N` (default `1024`, positive integer) maps to
+    Ollama `options.num_predict`.
+  - `--think off|on|auto` (default `off`): `off` sends `"think": false`,
+    `on` sends `"think": true`, `auto` omits the field.
+  - The probe still uses `temperature: 0`, `stream: false`, the same harmless
+    `agentfit_ping` tool and the same required `message` argument.
+- Core `ProbeOptions` / `ThinkMode` types,
+  `build_probe_request_with_options` and `run_tool_test_with_options` /
+  `run_test_command_with_options`. Existing `build_probe_request`,
+  `run_tool_test` and `run_test_command` signatures are preserved and use the
+  new defaults.
+- Explicit tri-state probe verdict (`pass` / `fail` / `inconclusive`) as a
+  backward-compatible `outcome` field on `ToolTestReport` plus a
+  `ToolTestReport::verdict()` helper. Reports now also record `max_tokens` and
+  `think_mode`.
+- Distinct CLI exit code `3` for an inconclusive (`truncated`) probe; `0`
+  pass, `2` fail, `1` usage/runtime error are unchanged.
+- Tests for request serialization of all three think modes and token mapping,
+  default options, prose-accompanying-valid-call, length-truncated incomplete
+  native call vs valid call, verdict mapping, text/JSON reporting, the TUI
+  inconclusive state, CLI flag validation and the exit-code-3 path.
+
+### Changed
+
+- Default probe token budget raised from `256` to `1024` to avoid truncating
+  thinking-capable models before the native call is emitted.
+- `done_reason = "length"` without a complete valid native tool call is now
+  classified **INCONCLUSIVE** (stable `error_kind = "truncated"` preserved),
+  including the case of a present-but-incomplete single native entry. A
+  complete valid native call still passes. Truncation is no longer presented
+  as proof the model lacks tool-calling support.
+- Text report and TUI result screen show PASS / FAIL / INCONCLUSIVE, the
+  effective `max_tokens`/`think` configuration, and re-run guidance.
+- README and `docs/JSON_SCHEMA.md` document the new flags, fields, exit code
+  and the unchanged Ollama-native-only scope boundary.
+
 ## [0.3.1] — 2027-01-01
 
 ### Fixed

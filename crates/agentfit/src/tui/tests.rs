@@ -400,6 +400,7 @@ fn tool_fixture(name: &str) -> agentfit_core::ollama::types::ToolTestReport {
         "success" => include_str!("../../testdata/tool-success.json"),
         "content" => include_str!("../../testdata/tool-content-call.json"),
         "timeout" => include_str!("../../testdata/tool-timeout.json"),
+        "truncated" => include_str!("../../testdata/tool-truncated.json"),
         _ => panic!("unknown fixture"),
     };
     serde_json::from_str(raw).expect("tool fixture deserializes")
@@ -423,6 +424,22 @@ fn tool_result_renders_success_and_categories() {
     let out = render(&app, 110, 30);
     assert!(out.contains("Category: timeout"));
     assert!(out.contains("connectivity/server issue"));
+
+    // Truncation renders as a distinct INCONCLUSIVE state, not a FAIL.
+    app.test = Some(tool_fixture("truncated"));
+    let out = render(&app, 110, 32);
+    assert!(out.contains("INCONCLUSIVE"));
+    assert!(out.contains("Category: truncated"));
+    assert!(out.contains("max_tokens=1024"));
+    assert!(out.contains("think=off"));
+    assert!(
+        out.contains("not prove") || out.contains("not proof"),
+        "must explain truncation is not model incompatibility"
+    );
+    assert!(
+        !out.contains("FAIL — no valid native tool call"),
+        "inconclusive must not use the FAIL headline"
+    );
 
     // Every validation category the core can emit has an explicit explanation.
     let mut missing = tool_fixture("success");

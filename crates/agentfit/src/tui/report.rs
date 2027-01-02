@@ -563,6 +563,9 @@ pub fn why_matters(id: &str) -> &'static str {
         "TOOLS_DISABLED_IN_CONFIG" => {
             "Tool use is explicitly disabled even though the Ollama model advertises it."
         }
+        "TOOLCALL_INCONCLUSIVE" => {
+            "The probe was cut off by the token limit before a complete native call; this is inconclusive and does not prove the model cannot use tools. Re-run with a larger --max-tokens budget."
+        }
         "TOOLCALL_FAILED" => {
             "The model did not complete the harmless tool-call probe, indicating a model/template/transport problem for agentic use."
         }
